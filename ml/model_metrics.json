@@ -1,29 +1,39 @@
 {
-  "updated_at": "2026-12-18T11:59:11Z",
-  "best_model": "MLP-32",
+  "updated_at": "2026-12-18T12:26:50Z",
+  "arch": "hog_rbf224_tta",
+  "best_model": "HOG+RBF-224-Med",
+  "best_overall_model": "LogReg-224",
   "leaderboard": [
     {
-      "model": "LogReg-Strong",
-      "cv_accuracy_7": 0.2857
+      "model": "HOG+RBF-224-Light",
+      "cv_accuracy_7": 0.3304
     },
     {
-      "model": "LogReg-Med",
-      "cv_accuracy_7": 0.2619
+      "model": "HOG+RBF-224-Med",
+      "cv_accuracy_7": 0.3482
     },
     {
-      "model": "MLP-32",
-      "cv_accuracy_7": 0.2976
+      "model": "HOG+RBF-224-Sharp",
+      "cv_accuracy_7": 0.3482
     },
     {
-      "model": "MLP-64x32",
-      "cv_accuracy_7": 0.2738
+      "model": "HOG+RBF-224-Cos",
+      "cv_accuracy_7": 0.3304
+    },
+    {
+      "model": "LogReg-224",
+      "cv_accuracy_7": 0.3661
+    },
+    {
+      "model": "MLP-64x32-224",
+      "cv_accuracy_7": 0.3661
     }
   ],
-  "train_samples": 84,
-  "golden_samples": 14,
+  "train_samples": 112,
+  "golden_samples": 28,
   "n_folds": 5,
-  "cv_accuracy_7": 0.2976,
-  "golden_accuracy_7": 0.5714,
+  "cv_accuracy_7": 0.3482,
+  "golden_accuracy_7": 0.5,
   "active_classes": [
     "aerial_top_down",
     "branches_foliage",
