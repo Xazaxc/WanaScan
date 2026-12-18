@@ -188,32 +188,32 @@
   .ed-title { font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Inter", system-ui, sans-serif; font-size: 24px; font-weight: 600; letter-spacing: -0.025em; line-height: 1.18; color: #1D1D1F; margin: 4px 0 0 0; }
   .ed-subtitle { font-size: 12.5px; color: #424245; margin-top: 4px; }
   .ed-masthead { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-end; gap: 12px; padding-bottom: 14px; border-bottom: 1.5px solid #1D1D1F; }
-  .ed-meta { text-align: right; font-size: 11px; color: #6E6E73; line-height: 1.5; }
+  .ed-meta { text-align: right; font-size: 11px; color: #6E6E73; line-height: 1.5; max-width: 100%; overflow-wrap: anywhere; }
   .ed-meta strong { color: #1D1D1F; font-weight: 600; }
-  .ed-kpi-strip { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); border-bottom: 1px solid #D2D2D7; padding: 14px 0; margin-bottom: 18px; }
-  .ed-kpi-cell { padding: 0 12px; border-right: 1px solid #E8E8ED; }
+  .ed-kpi-strip { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); border-bottom: 1px solid #D2D2D7; padding: 12px 0; margin-bottom: 16px; gap: 6px; }
+  .ed-kpi-cell { padding: 0 8px; border-right: 1px solid #E8E8ED; min-width: 0; overflow-wrap: anywhere; }
   .ed-kpi-cell:first-child { padding-left: 0; }
   .ed-kpi-cell:last-child { border-right: none; padding-right: 0; }
-  .ed-kpi-label { font-size: 10px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.06em; color: #6E6E73; margin-bottom: 4px; }
-  .ed-kpi-val { font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Inter", system-ui, sans-serif; font-size: 20px; font-weight: 600; letter-spacing: -0.02em; color: #1D1D1F; line-height: 1.15; }
-  .ed-kpi-sub { font-size: 10.5px; color: #6E6E73; margin-top: 2px; }
-  .ed-sec-head { font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Inter", system-ui, sans-serif; font-size: 13px; font-weight: 600; letter-spacing: -0.01em; color: #1D1D1F; margin: 20px 0 8px 0; padding-bottom: 4px; border-bottom: 1px solid #E8E8ED; }
-  .ed-prose { font-size: 12.5px; color: #424245; line-height: 1.62; margin: 0 0 14px 0; }
-  .ed-table { width: 100%; border-collapse: collapse; margin: 10px 0 16px 0; font-size: 11.5px; }
+  .ed-kpi-label { font-size: 9.5px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.05em; color: #6E6E73; margin-bottom: 3px; line-height: 1.25; }
+  .ed-kpi-val { font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Inter", system-ui, sans-serif; font-size: 17px; font-weight: 600; letter-spacing: -0.02em; color: #1D1D1F; line-height: 1.2; }
+  .ed-kpi-sub { font-size: 10px; color: #6E6E73; margin-top: 3px; line-height: 1.3; }
+  .ed-sec-head { font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Inter", system-ui, sans-serif; font-size: 13px; font-weight: 600; letter-spacing: -0.01em; color: #1D1D1F; margin: 18px 0 8px 0; padding-bottom: 4px; border-bottom: 1px solid #E8E8ED; break-after: avoid; }
+  .ed-prose { font-size: 12px; color: #424245; line-height: 1.55; margin: 0 0 12px 0; }
+  .ed-table { width: 100%; border-collapse: collapse; table-layout: fixed; margin: 10px 0 16px 0; font-size: 11px; }
   .ed-table thead tr { border-top: 1.5px solid #1D1D1F; border-bottom: 1px solid #1D1D1F; }
-  .ed-table th { font-size: 10px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.05em; color: #6E6E73; padding: 7px 6px; text-align: left; }
+  .ed-table th { font-size: 9.5px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.04em; color: #6E6E73; padding: 6px 5px; text-align: left; line-height: 1.3; overflow-wrap: anywhere; }
   .ed-table th.num, .ed-table td.num { text-align: right; }
   .ed-table tbody tr { border-bottom: 0.5px solid #E8E8ED; }
   .ed-table tbody tr:last-child { border-bottom: 1px solid #1D1D1F; }
-  .ed-table td { padding: 7px 6px; color: #1D1D1F; vertical-align: top; }
-  .ed-table tfoot td { padding: 8px 6px; font-weight: 600; border-bottom: 1.5px solid #1D1D1F; color: #1D1D1F; }
-  .ed-dot { display: inline-flex; align-items: center; gap: 5px; font-size: 11px; font-weight: 500; }
-  .ed-dot i { width: 6px; height: 6px; border-radius: 999px; display: inline-block; }
-  .ed-foot-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; margin-top: 16px; padding-top: 12px; border-top: 1px solid #E8E8ED; font-size: 11px; color: #6E6E73; }
-  .ed-colophon { margin-top: 18px; padding-top: 10px; border-top: 0.5px solid #E8E8ED; display: flex; justify-content: space-between; font-size: 10px; color: #86868B; }
-  .ed-photo-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin: 10px 0 18px 0; }
-  .ed-photo-card { display: grid; grid-template-columns: minmax(0, 1fr) 112px; gap: 10px; align-items: center; border: 1px solid #E8E8ED; border-radius: 10px; padding: 10px; background: #FAFAFC; break-inside: avoid; }
-  .ed-photo-thumb { width: 112px; height: 84px; object-fit: cover; border-radius: 7px; border: 1px solid #E8E8ED; display: block; background: #141815; }
+  .ed-table td { padding: 7px 5px; color: #1D1D1F; vertical-align: top; line-height: 1.38; overflow-wrap: anywhere; word-break: break-word; }
+  .ed-table tfoot td { padding: 8px 5px; font-weight: 600; border-bottom: 1.5px solid #1D1D1F; color: #1D1D1F; line-height: 1.35; }
+  .ed-dot { display: inline-flex; align-items: center; gap: 4px; font-size: 10.5px; font-weight: 500; line-height: 1.25; white-space: normal; }
+  .ed-dot i { width: 6px; height: 6px; border-radius: 999px; display: inline-block; flex-shrink: 0; }
+  .ed-foot-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-top: 16px; padding-top: 12px; border-top: 1px solid #E8E8ED; font-size: 10.5px; color: #6E6E73; line-height: 1.45; }
+  .ed-colophon { margin-top: 16px; padding-top: 10px; border-top: 0.5px solid #E8E8ED; display: flex; flex-wrap: wrap; justify-content: space-between; gap: 6px; font-size: 10px; color: #86868B; }
+  .ed-photo-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin: 10px 0 16px 0; align-items: start; }
+  .ed-photo-card { display: grid; grid-template-columns: minmax(0, 1fr) 104px; gap: 10px; align-items: center; border: 1px solid #E8E8ED; border-radius: 10px; padding: 9px; background: #FAFAFC; break-inside: avoid; page-break-inside: avoid; overflow: hidden; }
+  .ed-photo-thumb { width: 104px; height: 78px; object-fit: cover; border-radius: 7px; border: 1px solid #E8E8ED; display: block; background: #141815; }
   @media (max-width: 640px) {
     .ed-kpi-strip { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px 0; }
     .ed-kpi-cell { border-right: none; padding: 4px 8px 4px 0; }
@@ -1113,6 +1113,7 @@ function autoDetectAll() {
 
   // 3. Per-pixel classification: wood/bark vs green leaf vs sky/studio bg
   const isWood = new Uint8Array(w * h);
+  const isLeafPx = new Uint8Array(w * h);
   const maskCtx = woodMaskCanvas.getContext('2d');
   const maskImg = maskCtx.createImageData(w, h);
   let woodCnt = 0, leafCnt = 0;
@@ -1121,14 +1122,16 @@ function autoDetectAll() {
     const lum = 0.299*r + 0.587*g + 0.114*b;
     const sat = Math.max(r, g, b) - Math.min(r, g, b);
     const exg = 2*g - r - b;
-    const isGreen = exg > 18;
-    const isBlueSky = (b - r > 18) && b > 95;
-    const isWhiteSky = (lum > 218) && (sat < 30);
-    const isDark = darkBg && (lum < 22);
+    const isGreen = (exg > 14 && g >= r * 0.94 && g >= b * 1.02) || ((g - r > 8) && (g - b > 12) && lum > 28);
+    const isBlueSky = (b - r > 16) && b > 90;
+    const isWhiteSky = (lum > 208) && (sat < 34);
+    const isHazeBg = (sat < 15) && (lum > 158);
+    const isDark = (darkBg && lum < 22) || lum < 16;
     if (isGreen) {
+      isLeafPx[p] = 1;
       leafCnt++;
       maskImg.data[i] = 48; maskImg.data[i+1] = 209; maskImg.data[i+2] = 88; maskImg.data[i+3] = 85;
-    } else if (!isBlueSky && !isWhiteSky && !isDark) {
+    } else if (!isBlueSky && !isWhiteSky && !isHazeBg && !isDark && r >= b - 10) {
       isWood[p] = 1; woodCnt++;
       maskImg.data[i] = 255; maskImg.data[i+1] = 149; maskImg.data[i+2] = 0; maskImg.data[i+3] = 115;
     }
@@ -1139,8 +1142,23 @@ function autoDetectAll() {
   state.leafPct = (leafCnt / totalPx) * 100;
   state.bgPct = Math.max(0, 100 - state.woodPct - state.leafPct);
 
-  // 4. Bottom-up connected trunk tracking (rejects distant trees, crowns, dark footers)
-  const yNormList = [0.88, 0.84, 0.78, 0.72, 0.66, 0.60, 0.54, 0.48, 0.42, 0.36, 0.30, 0.24, 0.18];
+  // 3B. Crown / Tajuk outer envelope contour (upper 75% foliage)
+  const crownRows = [];
+  for (let ry = Math.round(0.05 * h); ry <= Math.round(0.74 * h); ry += 12) {
+    let minX = w, maxX = -1, cnt = 0;
+    for (let x = 0; x < w; x++) {
+      if (isLeafPx[ry * w + x]) {
+        if (x < minX) minX = x;
+        if (x > maxX) maxX = x;
+        cnt++;
+      }
+    }
+    if (cnt >= 10 && (maxX - minX) >= 24) crownRows.push({ y: ry, xL: minX, xR: maxX });
+  }
+  state.crownContour = crownRows;
+
+  // 4. Bottom-up connected trunk tracking (18 dense rows, follows curved/tapered stems)
+  const yNormList = [0.90, 0.85, 0.80, 0.75, 0.70, 0.65, 0.60, 0.55, 0.50, 0.45, 0.40, 0.35, 0.30, 0.25, 0.20, 0.15];
   const bandRow = new Uint8Array(w);
   const tracked = [];
   let prevMid = null, prevW = null;
@@ -1366,9 +1384,45 @@ function renderAll() {
       dbhCtx.strokeStyle='rgba(48,209,88,0.5)'; dbhCtx.lineWidth=1; dbhCtx.beginPath(); dbhCtx.moveTo(d.xL,d.y); dbhCtx.lineTo(d.xR,d.y); dbhCtx.stroke();
       dbhCtx.fillStyle='#30D158'; dbhCtx.beginPath(); dbhCtx.arc(d.xL,d.y,3.5,0,Math.PI*2); dbhCtx.arc(d.xR,d.y,3.5,0,Math.PI*2); dbhCtx.fill();
     });
+    // Flexible curved trunk contour following actual stem edges
+    if (state.scanRowsDebug.length >= 2) {
+      const pts = state.scanRowsDebug;
+      const drawSmoothEdge = (getX) => {
+        dbhCtx.beginPath();
+        dbhCtx.moveTo(getX(pts[0]), pts[0].y);
+        for (let k = 0; k < pts.length - 1; k++) {
+          const xc = (getX(pts[k]) + getX(pts[k + 1])) / 2;
+          const yc = (pts[k].y + pts[k + 1].y) / 2;
+          dbhCtx.quadraticCurveTo(getX(pts[k]), pts[k].y, xc, yc);
+        }
+        const last = pts[pts.length - 1];
+        dbhCtx.lineTo(getX(last), last.y);
+        dbhCtx.stroke();
+      };
+      dbhCtx.strokeStyle = 'rgba(10,132,255,0.92)';
+      dbhCtx.lineWidth = 2.5;
+      dbhCtx.setLineDash([]);
+      drawSmoothEdge(d => d.xL);
+      drawSmoothEdge(d => d.xR);
+    }
+    // Flexible crown / tajuk outer contour
+    if (state.crownContour && state.crownContour.length >= 3) {
+      const cr = state.crownContour;
+      dbhCtx.save();
+      dbhCtx.strokeStyle = 'rgba(48,209,88,0.82)';
+      dbhCtx.lineWidth = 2;
+      dbhCtx.setLineDash([5, 4]);
+      dbhCtx.beginPath();
+      dbhCtx.moveTo(cr[0].xL, cr[0].y);
+      for (let k = 1; k < cr.length; k++) dbhCtx.lineTo(cr[k].xL, cr[k].y);
+      for (let k = cr.length - 1; k >= 0; k--) dbhCtx.lineTo(cr[k].xR, cr[k].y);
+      dbhCtx.closePath();
+      dbhCtx.stroke();
+      dbhCtx.restore();
+    }
     if (state.leftEdgeFit && state.rightEdgeFit) {
       const l = state.leftEdgeFit, rt = state.rightEdgeFit;
-      dbhCtx.strokeStyle = 'rgba(10,132,255,0.85)'; dbhCtx.lineWidth = 2; dbhCtx.setLineDash([6,4]);
+      dbhCtx.strokeStyle = 'rgba(10,132,255,0.35)'; dbhCtx.lineWidth = 1.25; dbhCtx.setLineDash([6,4]);
       dbhCtx.beginPath(); dbhCtx.moveTo(l.a + l.m*0, 0); dbhCtx.lineTo(l.a + l.m*h, h); dbhCtx.stroke();
       dbhCtx.beginPath(); dbhCtx.moveTo(rt.a + rt.m*0, 0); dbhCtx.lineTo(rt.a + rt.m*h, h); dbhCtx.stroke();
     }
@@ -1956,32 +2010,32 @@ function buildStandaloneEditorialHtml() {
   .ed-title { font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Inter", system-ui, sans-serif; font-size: 24px; font-weight: 600; letter-spacing: -0.025em; line-height: 1.18; color: #1D1D1F; margin: 4px 0 0 0; }
   .ed-subtitle { font-size: 12.5px; color: #424245; margin-top: 4px; }
   .ed-masthead { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-end; gap: 12px; padding-bottom: 14px; border-bottom: 1.5px solid #1D1D1F; }
-  .ed-meta { text-align: right; font-size: 11px; color: #6E6E73; line-height: 1.5; }
+  .ed-meta { text-align: right; font-size: 11px; color: #6E6E73; line-height: 1.5; max-width: 100%; overflow-wrap: anywhere; }
   .ed-meta strong { color: #1D1D1F; font-weight: 600; }
-  .ed-kpi-strip { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); border-bottom: 1px solid #D2D2D7; padding: 14px 0; margin-bottom: 18px; }
-  .ed-kpi-cell { padding: 0 12px; border-right: 1px solid #E8E8ED; }
+  .ed-kpi-strip { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); border-bottom: 1px solid #D2D2D7; padding: 12px 0; margin-bottom: 16px; gap: 6px; }
+  .ed-kpi-cell { padding: 0 8px; border-right: 1px solid #E8E8ED; min-width: 0; overflow-wrap: anywhere; }
   .ed-kpi-cell:first-child { padding-left: 0; }
   .ed-kpi-cell:last-child { border-right: none; padding-right: 0; }
-  .ed-kpi-label { font-size: 10px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.06em; color: #6E6E73; margin-bottom: 4px; }
-  .ed-kpi-val { font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Inter", system-ui, sans-serif; font-size: 20px; font-weight: 600; letter-spacing: -0.02em; color: #1D1D1F; line-height: 1.15; }
-  .ed-kpi-sub { font-size: 10.5px; color: #6E6E73; margin-top: 2px; }
-  .ed-sec-head { font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Inter", system-ui, sans-serif; font-size: 13px; font-weight: 600; letter-spacing: -0.01em; color: #1D1D1F; margin: 20px 0 8px 0; padding-bottom: 4px; border-bottom: 1px solid #E8E8ED; }
-  .ed-prose { font-size: 12.5px; color: #424245; line-height: 1.62; margin: 0 0 14px 0; }
-  .ed-table { width: 100%; border-collapse: collapse; margin: 10px 0 16px 0; font-size: 11.5px; }
+  .ed-kpi-label { font-size: 9.5px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.05em; color: #6E6E73; margin-bottom: 3px; line-height: 1.25; }
+  .ed-kpi-val { font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Inter", system-ui, sans-serif; font-size: 17px; font-weight: 600; letter-spacing: -0.02em; color: #1D1D1F; line-height: 1.2; }
+  .ed-kpi-sub { font-size: 10px; color: #6E6E73; margin-top: 3px; line-height: 1.3; }
+  .ed-sec-head { font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Inter", system-ui, sans-serif; font-size: 13px; font-weight: 600; letter-spacing: -0.01em; color: #1D1D1F; margin: 18px 0 8px 0; padding-bottom: 4px; border-bottom: 1px solid #E8E8ED; break-after: avoid; }
+  .ed-prose { font-size: 12px; color: #424245; line-height: 1.55; margin: 0 0 12px 0; }
+  .ed-table { width: 100%; border-collapse: collapse; table-layout: fixed; margin: 10px 0 16px 0; font-size: 11px; }
   .ed-table thead tr { border-top: 1.5px solid #1D1D1F; border-bottom: 1px solid #1D1D1F; }
-  .ed-table th { font-size: 10px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.05em; color: #6E6E73; padding: 7px 6px; text-align: left; }
+  .ed-table th { font-size: 9.5px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.04em; color: #6E6E73; padding: 6px 5px; text-align: left; line-height: 1.3; overflow-wrap: anywhere; }
   .ed-table th.num, .ed-table td.num { text-align: right; }
   .ed-table tbody tr { border-bottom: 0.5px solid #E8E8ED; }
   .ed-table tbody tr:last-child { border-bottom: 1px solid #1D1D1F; }
-  .ed-table td { padding: 7px 6px; color: #1D1D1F; vertical-align: top; }
-  .ed-table tfoot td { padding: 8px 6px; font-weight: 600; border-bottom: 1.5px solid #1D1D1F; color: #1D1D1F; }
-  .ed-dot { display: inline-flex; align-items: center; gap: 5px; font-size: 11px; font-weight: 500; }
-  .ed-dot i { width: 6px; height: 6px; border-radius: 999px; display: inline-block; }
-  .ed-foot-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; margin-top: 16px; padding-top: 12px; border-top: 1px solid #E8E8ED; font-size: 11px; color: #6E6E73; }
-  .ed-colophon { margin-top: 18px; padding-top: 10px; border-top: 0.5px solid #E8E8ED; display: flex; justify-content: space-between; font-size: 10px; color: #86868B; }
-  .ed-photo-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin: 10px 0 18px 0; }
-  .ed-photo-card { display: grid; grid-template-columns: minmax(0, 1fr) 112px; gap: 10px; align-items: center; border: 1px solid #E8E8ED; border-radius: 10px; padding: 10px; background: #FAFAFC; break-inside: avoid; }
-  .ed-photo-thumb { width: 112px; height: 84px; object-fit: cover; border-radius: 7px; border: 1px solid #E8E8ED; display: block; background: #141815; }
+  .ed-table td { padding: 7px 5px; color: #1D1D1F; vertical-align: top; line-height: 1.38; overflow-wrap: anywhere; word-break: break-word; }
+  .ed-table tfoot td { padding: 8px 5px; font-weight: 600; border-bottom: 1.5px solid #1D1D1F; color: #1D1D1F; line-height: 1.35; }
+  .ed-dot { display: inline-flex; align-items: center; gap: 4px; font-size: 10.5px; font-weight: 500; line-height: 1.25; white-space: normal; }
+  .ed-dot i { width: 6px; height: 6px; border-radius: 999px; display: inline-block; flex-shrink: 0; }
+  .ed-foot-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-top: 16px; padding-top: 12px; border-top: 1px solid #E8E8ED; font-size: 10.5px; color: #6E6E73; line-height: 1.45; }
+  .ed-colophon { margin-top: 16px; padding-top: 10px; border-top: 0.5px solid #E8E8ED; display: flex; flex-wrap: wrap; justify-content: space-between; gap: 6px; font-size: 10px; color: #86868B; }
+  .ed-photo-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin: 10px 0 16px 0; align-items: start; }
+  .ed-photo-card { display: grid; grid-template-columns: minmax(0, 1fr) 104px; gap: 10px; align-items: center; border: 1px solid #E8E8ED; border-radius: 10px; padding: 9px; background: #FAFAFC; break-inside: avoid; page-break-inside: avoid; overflow: hidden; }
+  .ed-photo-thumb { width: 104px; height: 78px; object-fit: cover; border-radius: 7px; border: 1px solid #E8E8ED; display: block; background: #141815; }
   @media (max-width: 640px) { .ed-photo-grid { grid-template-columns: 1fr; } }
   @media print { body { background: #FFFFFF; padding: 0; } .sheet { box-shadow: none; padding: 0; border-radius: 0; max-width: none; } }
 </style>
