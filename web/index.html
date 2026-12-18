@@ -211,11 +211,15 @@
   .ed-dot i { width: 6px; height: 6px; border-radius: 999px; display: inline-block; }
   .ed-foot-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; margin-top: 16px; padding-top: 12px; border-top: 1px solid #E8E8ED; font-size: 11px; color: #6E6E73; }
   .ed-colophon { margin-top: 18px; padding-top: 10px; border-top: 0.5px solid #E8E8ED; display: flex; justify-content: space-between; font-size: 10px; color: #86868B; }
+  .ed-photo-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin: 10px 0 18px 0; }
+  .ed-photo-card { display: grid; grid-template-columns: minmax(0, 1fr) 112px; gap: 10px; align-items: center; border: 1px solid #E8E8ED; border-radius: 10px; padding: 10px; background: #FAFAFC; break-inside: avoid; }
+  .ed-photo-thumb { width: 112px; height: 84px; object-fit: cover; border-radius: 7px; border: 1px solid #E8E8ED; display: block; background: #141815; }
   @media (max-width: 640px) {
     .ed-kpi-strip { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px 0; }
     .ed-kpi-cell { border-right: none; padding: 4px 8px 4px 0; }
     .ed-meta { text-align: left; }
     .ed-foot-grid { grid-template-columns: 1fr; gap: 10px; }
+    .ed-photo-grid { grid-template-columns: 1fr; }
   }
 
   /* Dedicated Print Container (Hidden on screen, exclusive on print) */
@@ -325,6 +329,7 @@
       <div class="relative rounded-[20px] p-1.5 border flex items-center justify-center min-h-[220px]" style="border-color: var(--hairline); background: #141815;">
         <canvas id="dbhCanvas" width="900" height="600" class="interactive"></canvas>
         <video id="liveVideo" class="hidden max-w-full max-h-[58dvh] w-auto h-auto mx-auto rounded-[18px] object-contain" playsinline autoplay muted></video>
+        <button id="camCloseFloatBtn" type="button" class="hidden hud-pill absolute top-3 right-3 px-3 py-1.5 text-xs font-semibold text-white cursor-pointer" style="background: rgba(28,28,30,0.78);">✕ Tutup Kamera</button>
       </div>
 
       <div id="liveCamBar" class="hidden flex flex-wrap items-center justify-between gap-2 well px-4 py-3">
@@ -1523,7 +1528,8 @@ function renderCarbonLog() {
     const H = estimateHeight(item.dbh), C = 0.47 * (0.0673 * Math.pow(wd * item.dbh * item.dbh * H, 0.976));
     sumC += C; cls[item.dbh<10?0:item.dbh<20?1:item.dbh<30?2:item.dbh<40?3:4]++;
     const tr = document.createElement('tr');
-    tr.innerHTML = `<td class="pr-2 font-semibold">${item.code}</td><td class="px-2" style="font-family:-apple-system,BlinkMacSystemFont,'SF Pro Text','Inter',sans-serif;">${item.speciesName || '—'}</td><td class="px-2 capitalize" style="font-family:-apple-system,BlinkMacSystemFont,'SF Pro Text','Inter',sans-serif;color:var(--ink-2);">${item.shape}</td><td class="px-2 text-right">${item.dbh.toFixed(1)} cm</td><td class="px-2 text-right font-medium" style="color:var(--green);">${C.toFixed(1)}</td>` +
+    const thumbHtml = item.photoDataUrl ? `<img src="${item.photoDataUrl}" alt="${escapeHtml(item.code)}" class="w-8 h-8 rounded-lg object-cover shrink-0 border" style="border-color:var(--hairline);">` : '';
+    tr.innerHTML = `<td class="pr-2 font-semibold"><div class="flex items-center gap-2 min-w-0">${thumbHtml}<span class="truncate">${escapeHtml(item.code)}</span></div></td><td class="px-2" style="font-family:-apple-system,BlinkMacSystemFont,'SF Pro Text','Inter',sans-serif;">${escapeHtml(item.speciesName || '—')}</td><td class="px-2 capitalize" style="font-family:-apple-system,BlinkMacSystemFont,'SF Pro Text','Inter',sans-serif;color:var(--ink-2);">${escapeHtml(item.shape)}</td><td class="px-2 text-right">${item.dbh.toFixed(1)} cm</td><td class="px-2 text-right font-medium" style="color:var(--green);">${C.toFixed(1)}</td>` +
       `<td class="px-2 text-center"><button type="button" class="ver-btn status-dot-btn" data-id="${item.id}" style="color:${item.verified?'var(--green)':'var(--orange)'};"><span class="status-dot" style="background:${item.verified?'var(--green)':'var(--orange)'};"></span>${item.verified?'Terverifikasi':'Perlu Cek'}</button></td>` +
       `<td class="pl-2 text-right"><button type="button" class="del-btn text-[11px] cursor-pointer" data-id="${item.id}" style="color:var(--red);font-family:-apple-system,BlinkMacSystemFont,'SF Pro Text','Inter',sans-serif;">Hapus</button></td>`;
     tb.appendChild(tr);
@@ -1540,7 +1546,7 @@ function buildExportRows() {
     const wd = item.wd || DEFAULT_WOOD_DENSITY;
     const H = estimateHeight(item.dbh), cw = 1.45 + 0.22 * item.dbh, cl = H * DEFAULT_CROWN_RATIO;
     const agb = 0.0673 * Math.pow(wd * item.dbh * item.dbh * H, 0.976), C = agb * 0.47;
-    return { Kode_Pohon:item.code, Plot:item.plot, Jenis_Input_User:item.speciesName||'—', Berat_Jenis_g_cm3:wd, Status_Verifikasi:item.verified?'Terverifikasi':'Perlu Verifikasi', Bentuk_Batang:item.stemForm||'Silindris', Bentuk_Tajuk:item.shape, DBH_1_3m_cm:+item.dbh.toFixed(2), Tinggi_Ukur_m:+(item.hMeas||1.3).toFixed(2), Galat_Est_cm:+(item.err||1.0).toFixed(1), Tinggi_Est_m:+H.toFixed(1), Lebar_Tajuk_m:+cw.toFixed(1), Volume_Tajuk_m3:+computeCrownVolume(cw,cl,item.shape).toFixed(1), AGB_kg:+agb.toFixed(2), Karbon_kg:+C.toFixed(2), CO2e_kg:+(C*44/12).toFixed(2), Skor_Kepercayaan_Pct:item.conf||90 };
+    return { Kode_Pohon:item.code, Plot:item.plot, Jenis_Input_User:item.speciesName||'—', Berat_Jenis_g_cm3:wd, Status_Verifikasi:item.verified?'Terverifikasi':'Perlu Verifikasi', Bentuk_Batang:item.stemForm||'Silindris', Bentuk_Tajuk:item.shape, DBH_1_3m_cm:+item.dbh.toFixed(2), Tinggi_Ukur_m:+(item.hMeas||1.3).toFixed(2), Galat_Est_cm:+(item.err||1.0).toFixed(1), Tinggi_Est_m:+H.toFixed(1), Lebar_Tajuk_m:+cw.toFixed(1), Volume_Tajuk_m3:+computeCrownVolume(cw,cl,item.shape).toFixed(1), AGB_kg:+agb.toFixed(2), Karbon_kg:+C.toFixed(2), CO2e_kg:+(C*44/12).toFixed(2), Skor_Kepercayaan_Pct:item.conf||90, Sudut_ML:item.mlAngle||'—', Referensi_Foto:item.photoRef||'—' };
   });
 }
 function triggerDownload(content, filename, mime) {
@@ -1625,15 +1631,30 @@ document.getElementById('canopyFileInput').addEventListener('change', e => {
 });
 
 document.getElementById('liveCamBtn').addEventListener('click', async () => {
+  if (state.liveStream) { stopLive(); showToast('Kamera ditutup.'); return; }
   if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) { showToast('Kamera live tidak tersedia di pratinjau — gunakan Upload Foto.'); return; }
   try {
     const s = await navigator.mediaDevices.getUserMedia({ video:{facingMode:'environment'} }); state.liveStream=s;
     const vid = document.getElementById('liveVideo'); vid.srcObject=s; await vid.play();
-    vid.classList.remove('hidden'); dbhCanvas.classList.add('hidden'); document.getElementById('liveCamBar').classList.remove('hidden');
+    vid.classList.remove('hidden'); dbhCanvas.classList.add('hidden');
+    document.getElementById('liveCamBar').classList.remove('hidden');
+    document.getElementById('camCloseFloatBtn').classList.remove('hidden');
+    const camBtn = document.getElementById('liveCamBtn');
+    camBtn.textContent = 'Tutup Kamera';
+    camBtn.classList.add('btn-active-pill');
   } catch (e) { showToast('Izin kamera ditolak.'); }
 });
-function stopLive(){ if(state.liveStream){state.liveStream.getTracks().forEach(t=>t.stop());state.liveStream=null;} document.getElementById('liveVideo').classList.add('hidden'); dbhCanvas.classList.remove('hidden'); document.getElementById('liveCamBar').classList.add('hidden'); }
-document.getElementById('stopCamBtn').addEventListener('click', stopLive);
+function stopLive(){
+  if(state.liveStream){state.liveStream.getTracks().forEach(t=>t.stop());state.liveStream=null;}
+  document.getElementById('liveVideo').classList.add('hidden');
+  dbhCanvas.classList.remove('hidden');
+  document.getElementById('liveCamBar').classList.add('hidden');
+  document.getElementById('camCloseFloatBtn').classList.add('hidden');
+  const camBtn = document.getElementById('liveCamBtn');
+  if (camBtn) { camBtn.textContent = 'Kamera + Gyro'; camBtn.classList.remove('btn-active-pill'); }
+}
+document.getElementById('stopCamBtn').addEventListener('click', () => { stopLive(); showToast('Kamera ditutup.'); });
+document.getElementById('camCloseFloatBtn').addEventListener('click', () => { stopLive(); showToast('Kamera ditutup.'); });
 document.getElementById('captureFrameBtn').addEventListener('click', () => { const v=document.getElementById('liveVideo'); if(v.videoWidth&&v.videoHeight){ state.nativeW=v.videoWidth; state.nativeH=v.videoHeight; syncCanvasAspectRatio(v.videoWidth, v.videoHeight, 'Kamera'); } dbhBgBuffer.getContext('2d').drawImage(v,0,0,dbhBgBuffer.width,dbhBgBuffer.height); state.userUploadedDbh=true; stopLive(); autoDetectAll(); });
 
 // === OPT-IN FIELD FEEDBACK PACKAGE EXPORT ===
@@ -1681,10 +1702,36 @@ document.getElementById('saveFeedbackBtn').addEventListener('click', () => {
   }, 'image/jpeg', 0.92);
 });
 
+function _captureAnalysisThumb() {
+  try {
+    const maxW = 360;
+    const scale = Math.min(1, maxW / Math.max(1, dbhCanvas.width));
+    const tc = document.createElement('canvas');
+    tc.width = Math.max(1, Math.round(dbhCanvas.width * scale));
+    tc.height = Math.max(1, Math.round(dbhCanvas.height * scale));
+    tc.getContext('2d').drawImage(dbhCanvas, 0, 0, tc.width, tc.height);
+    return tc.toDataURL('image/jpeg', 0.80);
+  } catch (_) { return null; }
+}
+
 document.getElementById('saveTreeBtn').addEventListener('click', () => {
   const r = computeMeasurement();
-  state.treeLog.unshift({ id:Date.now(), code:document.getElementById('treeCodeInput').value.trim()||'TR-00', plot:document.getElementById('plotCodeInput').value.trim()||'Plot', speciesName:document.getElementById('treeSpeciesInput').value.trim()||'—', wd:r.wd, shape:r.shape, dbh:r.dbh3D, hMeas:r.hMeas, err:r.dbhErrCm, verified:false, conf:state.confidence, stemForm:state.stemForm });
-  renderCarbonLog(); showToast(`Disimpan: ${document.getElementById('treeCodeInput').value} (${r.dbh3D.toFixed(1)} cm)`);
+  const code = document.getElementById('treeCodeInput').value.trim() || 'TR-00';
+  const stamp = new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19);
+  const safeCode = code.replace(/[^A-Za-z0-9_-]/g, '_');
+  const mlTop = (state.lastMlRawPreds && state.lastMlRawPreds[0]) ? state.lastMlRawPreds[0].cls : '—';
+  state.treeLog.unshift({
+    id: Date.now(),
+    code,
+    plot: document.getElementById('plotCodeInput').value.trim() || 'Plot',
+    speciesName: document.getElementById('treeSpeciesInput').value.trim() || '—',
+    wd: r.wd, shape: r.shape, dbh: r.dbh3D, hMeas: r.hMeas, err: r.dbhErrCm,
+    verified: false, conf: state.confidence, stemForm: state.stemForm,
+    mlAngle: mlTop,
+    photoRef: `${safeCode}_${stamp}.jpg`,
+    photoDataUrl: _captureAnalysisThumb()
+  });
+  renderCarbonLog(); showToast(`Disimpan: ${code} (${r.dbh3D.toFixed(1)} cm) + thumbnail analisis.`);
 });
 document.getElementById('clearLogBtn').addEventListener('click', () => { state.treeLog=[]; renderCarbonLog(); showToast('Log dihapus.'); });
 document.getElementById('exportCsvBtn').addEventListener('click', () => {
@@ -1852,6 +1899,28 @@ function buildEditorialReportInnerHTML() {
       ${tfootHtml}
     </table>
 
+    ${(() => {
+      const withPhotos = state.treeLog.filter(it => it.photoDataUrl);
+      if (!withPhotos.length) return '';
+      const cards = withPhotos.map((it, idx) => {
+        const wd = it.wd || DEFAULT_WOOD_DENSITY;
+        const H = estimateHeight(it.dbh);
+        const C = 0.47 * (0.0673 * Math.pow(wd * it.dbh * it.dbh * H, 0.976));
+        return `<div class="ed-photo-card">
+          <div style="min-width:0;">
+            <div style="font-weight:600;font-size:12px;color:#1D1D1F;">#${idx + 1} · ${escapeHtml(it.code)} <span style="color:#6E6E73;font-weight:500;">(${escapeHtml(it.plot)})</span></div>
+            <div style="font-size:11px;color:#424245;margin-top:2px;">${escapeHtml(it.speciesName || '—')} · ${escapeHtml(it.shape)}</div>
+            <div style="font-size:11px;color:#1D1D1F;margin-top:5px;line-height:1.45;">
+              <div>DBH: <strong>${it.dbh.toFixed(1)} cm</strong> · H: <strong>${H.toFixed(1)} m</strong></div>
+              <div>Karbon: <strong style="color:#1E6B31;">${C.toFixed(1)} kg</strong> · ${it.verified ? 'Terverifikasi' : 'Perlu Cek'}</div>
+            </div>
+          </div>
+          <img src="${it.photoDataUrl}" alt="${escapeHtml(it.code)}" class="ed-photo-thumb">
+        </div>`;
+      }).join('');
+      return `<div class="ed-sec-head">Lampiran Dokumentasi Visual Pohon</div><div class="ed-photo-grid">${cards}</div>`;
+    })()}
+
     <div class="ed-foot-grid">
       <div>
         <div style="font-weight:600;color:#1D1D1F;margin-bottom:3px;">Persamaan Allometrik &amp; Koreksi Batang</div>
@@ -1910,6 +1979,10 @@ function buildStandaloneEditorialHtml() {
   .ed-dot i { width: 6px; height: 6px; border-radius: 999px; display: inline-block; }
   .ed-foot-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; margin-top: 16px; padding-top: 12px; border-top: 1px solid #E8E8ED; font-size: 11px; color: #6E6E73; }
   .ed-colophon { margin-top: 18px; padding-top: 10px; border-top: 0.5px solid #E8E8ED; display: flex; justify-content: space-between; font-size: 10px; color: #86868B; }
+  .ed-photo-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin: 10px 0 18px 0; }
+  .ed-photo-card { display: grid; grid-template-columns: minmax(0, 1fr) 112px; gap: 10px; align-items: center; border: 1px solid #E8E8ED; border-radius: 10px; padding: 10px; background: #FAFAFC; break-inside: avoid; }
+  .ed-photo-thumb { width: 112px; height: 84px; object-fit: cover; border-radius: 7px; border: 1px solid #E8E8ED; display: block; background: #141815; }
+  @media (max-width: 640px) { .ed-photo-grid { grid-template-columns: 1fr; } }
   @media print { body { background: #FFFFFF; padding: 0; } .sheet { box-shadow: none; padding: 0; border-radius: 0; max-width: none; } }
 </style>
 </head>
