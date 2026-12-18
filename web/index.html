@@ -518,7 +518,7 @@
               <span id="canvasAspectLabel" class="num text-[11px] px-2.5 py-0.5 rounded-full" style="background: var(--surface); color: var(--muted);">Rasio: Adaptif</span>
             </div>
             <div id="segStatsBar" class="text-[11px] num" style="color: var(--ink-2);">
-              Kayu <strong id="statWoodPct" style="color: var(--orange);">0%</strong> · Daun <strong id="statLeafPct" style="color: var(--green);">0%</strong> · Latar <strong id="statBgPct">0%</strong> · <span id="statBgType">Langit &amp; Hutan</span>
+              Batang <strong id="statWoodPct" style="color: var(--orange);">0%</strong> · Akar <strong id="statRootPct" style="color: #A2845E;">0%</strong> · Cabang <strong id="statBranchPct" style="color: #D49B00;">0%</strong> · Daun <strong id="statLeafPct" style="color: var(--green);">0%</strong> · Latar <strong id="statBgPct">0%</strong> · <span id="statBgType">Langit &amp; Hutan</span>
             </div>
             <div id="vpMetrics" class="text-[11px] num" style="color: var(--muted);">mL=0.00 · mR=0.00 · c=0.00 · VP: —</div>
             <div id="autoLensDetails" class="text-[11px] num" style="color: var(--muted);"></div>
@@ -657,11 +657,11 @@ const KNOWN_OPTICAL_DB = [
 
 const state = {
   device: { name: 'Perangkat Chrome', source: 'UA-CH', sensorW: 6.4, sensorH: 4.8, f35: 26, fPhysical: null, k1: -0.16, k2: 0.03, orientation: 1, digitalZoom: 1.0 },
-  pose: { pitchDeg: 0, yawDeg: 0, rollDeg: 0, gyroActive: false },
+  pose: { pitchDeg: 0, yawDeg: 0, rollDeg: 0, gyroActive: false, locked: false },
   nativeW: 4032, nativeH: 3024, userUploadedDbh: false, showOverlay: true, simSeed: 0,
   stemForm: 'Silindris', taperRate: 0, cardDetectedAuto: false, scanRowsDebug: [], detectedAxis: null,
   leftEdgeFit: null, rightEdgeFit: null, vanishingPoint: null, convergenceRate: 0, tagRoi: null,
-  confidence: 90, viewDirLabel: 'Depan', showWoodMask: false, woodPct: 0, leafPct: 0, bgPct: 0, darkBg: false, imgRect: { x: 0, y: 0, w: 900, h: 600 }, candidateTrees: [], activeTreeIdx: 0, trunkSpan: { minY: 0, maxY: 600 }, outerContour: null, lastMlRawPreds: null,
+  confidence: 90, viewDirLabel: 'Depan', showWoodMask: false, woodPct: 0, trunkPct: 0, rootPct: 0, branchPct: 0, leafPct: 0, bgPct: 0, darkBg: false, imgRect: { x: 0, y: 0, w: 900, h: 600 }, candidateTrees: [], activeTreeIdx: 0, trunkSpan: { minY: 0, maxY: 600 }, outerContour: null, lastMlRawPreds: null,
   points: { mL: {x:0.43,y:0.53,color:'#FF9500',label:'Skala L'}, mR: {x:0.51,y:0.53,color:'#FF9500',label:'Skala R'}, tL: {x:0.34,y:0.43,color:'#007AFF',label:'DBH L'}, tR: {x:0.62,y:0.43,color:'#007AFF',label:'DBH R'} },
   dragging: null, liveStream: null, dbhDistChart: null,
   treeLog: [
@@ -1092,9 +1092,11 @@ const SIM_TREES = [
 ];
 
 function generateSimulatedTrunk() {
+  stopGyro(false);
   const sc = SIM_TREES[state.simSeed % SIM_TREES.length];
   state.userUploadedDbh = false;
   state.pose.pitchDeg = sc.pitch; state.pose.yawDeg = sc.yaw; state.pose.rollDeg = sc.tilt;
+  state.pose.locked = true;
   document.getElementById('treeCodeInput').value = sc.code;
   document.getElementById('crownShapeSelect').value = sc.shape;
 
@@ -1421,7 +1423,7 @@ function autoDetectAll() {
               }
             }
             if (bestC) {
-              curSlope = 0.65 * curSlope + 0.35 * ((bestC.mid - cur.mid) / (bestC.y - cur.y));
+              curSlope = 0.55 * curSlope + 0.45 * ((bestC.mid - cur.mid) / (bestC.y - cur.y));
               chain.push(bestC); cur = bestC;
             }
           }
@@ -1437,8 +1439,76 @@ function autoDetectAll() {
             const meanMid = chain.reduce((a, r) => a + r.mid, 0) / chain.length;
             const centerScore = 1 - Math.min(1, Math.abs(meanMid - (rct.x + rct.w/2)) / Math.max(1, rct.w/2));
             const score = chain.length * 14 + (spanY / 10) + botAnchor * 45 + centerScore * 10
-              + Math.min(20, medW * 0.08) + Math.min(16, Math.max(0, medWarm) * 0.8) + Math.min(10, medLum * 0.05) - res * 1.5;
+              + Math.min(20, medW * 0.08) + Math.min(16, Math.max(0, medWarm) * 0.8) + Math.min(10, medLum * 0.05) - res * 0.45;
             allChains.push({ score, rows: chain, meanMid, medW });
+          }
+        }
+      }
+    }
+  }
+
+  // 4b. Dual-axis vertical scan fallback for horizontal / fallen / >62-deg leaning trunks
+  if (!allChains.length || Math.max(...allChains.map(c => c.score)) < 110) {
+    const xNorms = [0.16, 0.22, 0.28, 0.34, 0.40, 0.46, 0.52, 0.58, 0.64, 0.70, 0.76, 0.82, 0.87];
+    const colRuns = [];
+    const bandCol = new Uint8Array(h);
+    for (const xn of xNorms) {
+      const cx = Math.round(rct.x + xn * rct.w);
+      bandCol.fill(0);
+      for (let y = rct.y; y < rct.y + rct.h; y++) {
+        let votes = 0, tot = 0;
+        for (let dx = -2; dx <= 2; dx++) {
+          const xx = Math.max(rct.x, Math.min(rct.x + rct.w - 1, cx + dx));
+          votes += isWood[y * w + xx]; tot++;
+        }
+        bandCol[y] = (votes / tot) > 0.48 ? 1 : 0;
+      }
+      const runs = [];
+      let i = rct.y;
+      while (i < rct.y + rct.h) {
+        if (bandCol[i]) {
+          let j = i; while (j < rct.y + rct.h && bandCol[j]) j++;
+          const len = j - i;
+          if (len >= 18 && len < rct.h * 0.86) {
+            let ls = 0, ws = 0;
+            for (let k = i; k < j; k++) { ls += lumBuf[k * w + cx]; ws += warmBuf[k * w + cx]; }
+            runs.push({ x: cx, yT: i, yB: j, midY: (i + j) / 2, width: len, lum: ls / len, warm: ws / len });
+          }
+          i = j;
+        } else i++;
+      }
+      colRuns.push({ x: cx, runs });
+    }
+    for (let sIdx = 0; sIdx < colRuns.length - 2; sIdx++) {
+      for (const seed of colRuns[sIdx].runs) {
+        for (const nIdx of [sIdx + 1, sIdx + 2]) {
+          if (nIdx >= colRuns.length) continue;
+          for (const nxt of colRuns[nIdx].runs) {
+            const dx = nxt.x - seed.x, dy = nxt.midY - seed.midY;
+            const slope = dy / Math.max(1, dx);
+            if (Math.abs(slope) > 1.85) continue;
+            if (nxt.width < 0.45 * seed.width || nxt.width > 1.65 * seed.width) continue;
+            const chain = [seed, nxt];
+            let curSlope = slope, cur = nxt;
+            for (let k = nIdx + 1; k < colRuns.length; k++) {
+              const cands = colRuns[k].runs;
+              if (!cands.length) continue;
+              const predMid = cur.midY + curSlope * (colRuns[k].x - cur.x);
+              let bestC = null, bestErr = 1e9;
+              for (const c of cands) {
+                const err = Math.abs(c.midY - predMid);
+                if (err < Math.max(44, cur.width * 0.8) && c.width >= 0.42 * cur.width && c.width <= 1.60 * cur.width) {
+                  if (err < bestErr) { bestErr = err; bestC = c; }
+                }
+              }
+              if (bestC) { curSlope = 0.55 * curSlope + 0.45 * ((bestC.midY - cur.midY) / Math.max(1, bestC.x - cur.x)); chain.push(bestC); cur = bestC; }
+            }
+            if (chain.length >= 3) {
+              const medW = median(chain.map(r => r.width));
+              const mappedRows = chain.map(r => ({ y: r.midY, xL: r.x - r.width / 2, xR: r.x + r.width / 2, mid: r.x, width: r.width, lum: r.lum, warm: r.warm })).sort((a, b) => a.y - b.y);
+              const score = chain.length * 12 + Math.min(20, medW * 0.08);
+              allChains.push({ score, rows: mappedRows, meanMid: median(mappedRows.map(r => r.mid)), medW });
+            }
           }
         }
       }
@@ -1463,24 +1533,87 @@ function autoDetectAll() {
     applySelectedTree(distinct[0], w, h);
   }
 
+  // 4c. Part-by-part foreground segmentation (Main Trunk, Roots/Base, Branches/Twigs, Foliage)
+  let trunkCnt = 0, rootCnt = 0, branchCnt = 0;
+  const activeTree = distinct[0];
+  const rootZoneY = activeTree ? Math.max(rct.y + rct.h * 0.72, activeTree.rows[activeTree.rows.length - 1].y - rct.h * 0.12) : rct.y + rct.h * 0.78;
+  for (let y = rct.y; y < rct.y + rct.h; y++) {
+    let txMid = null, txHalf = 0;
+    if (activeTree && state.leftEdgeFit && state.rightEdgeFit) {
+      const xl = state.leftEdgeFit.a + state.leftEdgeFit.m * y;
+      const xr = state.rightEdgeFit.a + state.rightEdgeFit.m * y;
+      txMid = (xl + xr) / 2;
+      txHalf = Math.max(12, Math.abs(xr - xl) * 0.62);
+    }
+    for (let x = rct.x; x < rct.x + rct.w; x++) {
+      const p = y * w + x;
+      if (!isWood[p]) continue;
+      const i = p * 4;
+      const inTrunkBand = txMid !== null && Math.abs(x - txMid) <= txHalf;
+      if (y >= rootZoneY && txMid !== null && Math.abs(x - txMid) <= txHalf * 2.3) {
+        rootCnt++;
+        maskImg.data[i] = 162; maskImg.data[i+1] = 132; maskImg.data[i+2] = 94; maskImg.data[i+3] = 125;
+      } else if (inTrunkBand) {
+        trunkCnt++;
+        maskImg.data[i] = 255; maskImg.data[i+1] = 149; maskImg.data[i+2] = 0; maskImg.data[i+3] = 120;
+      } else {
+        branchCnt++;
+        maskImg.data[i] = 255; maskImg.data[i+1] = 214; maskImg.data[i+2] = 10; maskImg.data[i+3] = 110;
+      }
+    }
+  }
+  maskCtx.putImageData(maskImg, 0, 0);
+  state.trunkPct = (trunkCnt / Math.max(1, totalPx)) * 100;
+  state.rootPct = (rootCnt / Math.max(1, totalPx)) * 100;
+  state.branchPct = (branchCnt / Math.max(1, totalPx)) * 100;
+
+  const mlPreds = classifyPhotoAngleML(dbhBgBuffer);
+  renderMlAngleUI(mlPreds);
+
+  // 4d. Auto-calibrate distance & scale markers (mL/mR) for near vs far shots when no physical card is detected
+  if (!state.cardDetectedAuto && activeTree) {
+    const K = getIntrinsics();
+    const mCm = Math.max(0.5, parseFloat(document.getElementById('markerSizeCm').value) || 8.56);
+    const hCam = Math.max(0.3, Math.min(3.0, parseFloat(document.getElementById('camHeightInput').value) || 1.45));
+    const topCls = mlPreds[0] ? mlPreds[0].cls : 'trunk_bark';
+    const wRatio = activeTree.medW / Math.max(1, rct.w);
+    let estZm = (topCls === 'full_tree' || topCls === 'forest_stand')
+      ? Math.max(4.5, Math.min(28.0, 1.8 / Math.max(0.04, wRatio)))
+      : Math.max(1.2, Math.min(8.5, 0.75 / Math.max(0.06, wRatio)));
+    if (activeTree.rows[activeTree.rows.length - 1].y >= rct.y + rct.h * 0.76) {
+      const botV = (activeTree.rows[activeTree.rows.length - 1].y / h) * state.nativeH;
+      const thetaBot = Math.atan((K.cy - botV) / Math.max(1, K.fy));
+      const depr = -(state.pose.pitchDeg * Math.PI / 180) - thetaBot;
+      if (depr > 0.08) estZm = Math.max(1.2, Math.min(30.0, hCam / Math.tan(depr)));
+    }
+    const cardPx = Math.max(6, Math.min(rct.w * 0.35, (mCm / (estZm * 100)) * K.fx * (rct.w / Math.max(1, state.nativeW))));
+    const cyM = (state.points.tL.y + state.points.tR.y) / 2;
+    const cxM = (state.points.tL.x + state.points.tR.x) / 2;
+    const halfCardN = (cardPx / 2) / w;
+    state.points.mL.x = Math.max(0.02, Math.min(0.95, cxM - halfCardN));
+    state.points.mR.x = Math.max(0.05, Math.min(0.98, cxM + halfCardN));
+    state.points.mL.y = Math.min(0.94, cyM + 0.09);
+    state.points.mR.y = state.points.mL.y;
+  }
+
   const p = state.pose.pitchDeg, yw = state.pose.yawDeg;
   const vDir = p > 18 ? 'Dari Bawah (Low-Angle)' : p > 7 ? 'Agak Dari Bawah' : p < -7 ? 'Dari Atas' : 'Depan / Lurus';
   const hDir = yw > 8 ? ' · Kiri' : yw < -8 ? ' · Kanan' : '';
   state.viewDirLabel = vDir + hDir;
 
   const cycBtn = document.getElementById('cycleTargetBtn'); if (cycBtn) cycBtn.textContent = distinct.length > 1 ? `Target 1/${distinct.length}` : 'Target #1';
-  document.getElementById('badgeCardStatus').textContent = state.cardDetectedAuto ? 'Kartu/Tag: Auto OK' : 'Kartu Skala: Estimasi';
+  document.getElementById('badgeCardStatus').textContent = state.cardDetectedAuto ? 'Kartu/Tag: Auto OK' : 'Jarak & Fokal: Auto-Kalibrasi';
   document.getElementById('badgeStemForm').textContent = `Batang: ${state.stemForm}`;
   document.getElementById('tagRoiBadge').textContent = roi ? 'Tag Kode: Terdeteksi' : 'Tag Kode: Belum Ada';
   document.getElementById('tagRoiInfo').textContent = roi
     ? `ROI Tag terdeteksi di (${roi.x}, ${roi.y}) ukuran ${roi.w}×${roi.h} px — siap dikirim ke modul OCR.`
     : 'Arahkan foto ke label kode pohon untuk menandai ROI otomatis.';
-  document.getElementById('statWoodPct').textContent = `${state.woodPct.toFixed(1)}%`;
+  document.getElementById('statWoodPct').textContent = `${state.trunkPct.toFixed(1)}%`;
+  const rEl = document.getElementById('statRootPct'); if (rEl) rEl.textContent = `${state.rootPct.toFixed(1)}%`;
+  const bEl = document.getElementById('statBranchPct'); if (bEl) bEl.textContent = `${state.branchPct.toFixed(1)}%`;
   document.getElementById('statLeafPct').textContent = `${state.leafPct.toFixed(1)}%`;
   document.getElementById('statBgPct').textContent = `${state.bgPct.toFixed(1)}%`;
   document.getElementById('statBgType').textContent = darkBg ? 'Mode: Latar Gelap/Studio' : `Kandidat Pohon: ${distinct.length || 1}`;
-  const mlPreds = classifyPhotoAngleML(dbhBgBuffer);
-  renderMlAngleUI(mlPreds);
   setGuidance(`Auto-deteksi · Target #1/${Math.max(1,distinct.length)} · ML: ${mlPreds[0].label} (${Math.round(mlPreds[0].prob*100)}%) · Tilt ${state.pose.rollDeg.toFixed(1)}°, pitch ${p.toFixed(1)}°.`, conf);
   renderAll();
 }
@@ -1866,18 +1999,48 @@ document.getElementById('cycleTargetBtn').addEventListener('click', () => {
   renderAll();
   showToast(`Beralih ke Pohon Target #${state.activeTreeIdx + 1}`);
 });
+let gyroListening = false;
+function onDeviceOrientation(e) {
+  if (state.pose.locked || e.beta == null) return;
+  state.pose.gyroActive = true;
+  state.pose.pitchDeg = Math.max(-85, Math.min(85, e.beta - 90));
+  state.pose.rollDeg = Math.max(-60, Math.min(60, e.gamma || 0));
+  if (state.liveStream && state.lastMlRawPreds) renderMlAngleUI(fuseSensorWithMl(state.lastMlRawPreds));
+  if (state.liveStream) renderAll();
+}
+function stopGyro(keepSnapshot = false) {
+  if (gyroListening) {
+    window.removeEventListener('deviceorientation', onDeviceOrientation);
+    gyroListening = false;
+  }
+  if (!keepSnapshot) state.pose.gyroActive = false;
+  const gb = document.getElementById('gyroBtn');
+  if (gb) gb.classList.remove('btn-active-pill');
+}
 document.getElementById('gyroBtn').addEventListener('click', async () => {
+  if (gyroListening) {
+    stopGyro(true);
+    state.pose.locked = true;
+    showToast('Giroskop dikunci & dimatikan.');
+    return;
+  }
   if (typeof DeviceOrientationEvent === 'undefined') { showToast('Giroskop tidak tersedia di browser ini.'); return; }
   try {
     if (typeof DeviceOrientationEvent.requestPermission === 'function' && await DeviceOrientationEvent.requestPermission() !== 'granted') return;
-    window.addEventListener('deviceorientation', e => { if(e.beta==null)return; state.pose.gyroActive=true; state.pose.pitchDeg=Math.max(-85,Math.min(85,e.beta-90)); state.pose.rollDeg=Math.max(-60,Math.min(60,e.gamma||0)); if(state.lastMlRawPreds) renderMlAngleUI(fuseSensorWithMl(state.lastMlRawPreds)); renderAll(); });
-    document.getElementById('gyroBtn').classList.add('btn-active-pill'); showToast('Giroskop HP aktif.');
+    state.pose.locked = false;
+    window.addEventListener('deviceorientation', onDeviceOrientation);
+    gyroListening = true;
+    document.getElementById('gyroBtn').classList.add('btn-active-pill');
+    showToast('Giroskop HP aktif (otomatis terkunci setelah foto).');
   } catch (e) { showToast('Gagal mengakses giroskop.'); }
 });
 
 document.getElementById('dbhFileInput').addEventListener('change', e => {
   const f = e.target.files && e.target.files[0];
   if (!f) return;
+  stopGyro(false);
+  state.pose.locked = true;
+  state.device.fPhysical = null; state.device.f35 = 26; state.device.digitalZoom = 1.0;
   const br = new FileReader();
   br.onload = ev => {
     try {
@@ -1926,6 +2089,16 @@ document.getElementById('liveCamBtn').addEventListener('click', async () => {
   if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) { showToast('Kamera live tidak tersedia di pratinjau — gunakan Upload Foto.'); return; }
   try {
     const s = await navigator.mediaDevices.getUserMedia({ video:{facingMode:'environment'} }); state.liveStream=s;
+    state.pose.locked = false;
+    state.device.fPhysical = null; state.device.digitalZoom = 1.0;
+    const track = s.getVideoTracks && s.getVideoTracks()[0];
+    if (track && typeof track.getSettings === 'function') {
+      const cfg = track.getSettings();
+      if (cfg.zoom) state.device.digitalZoom = cfg.zoom;
+      if (cfg.focalLength) state.device.fPhysical = cfg.focalLength;
+      state.device.source = 'WebRTC Live';
+      updateDeviceUI();
+    }
     const vid = document.getElementById('liveVideo'); vid.srcObject=s; await vid.play();
     vid.classList.remove('hidden'); dbhCanvas.classList.add('hidden');
     document.getElementById('liveCamBar').classList.remove('hidden');
@@ -1946,7 +2119,20 @@ function stopLive(){
 }
 document.getElementById('stopCamBtn').addEventListener('click', () => { stopLive(); showToast('Kamera ditutup.'); });
 document.getElementById('camCloseFloatBtn').addEventListener('click', () => { stopLive(); showToast('Kamera ditutup.'); });
-document.getElementById('captureFrameBtn').addEventListener('click', () => { const v=document.getElementById('liveVideo'); if(v.videoWidth&&v.videoHeight){ state.nativeW=v.videoWidth; state.nativeH=v.videoHeight; syncCanvasAspectRatio(v.videoWidth, v.videoHeight, 'Kamera'); } dbhBgBuffer.getContext('2d').drawImage(v,0,0,dbhBgBuffer.width,dbhBgBuffer.height); state.userUploadedDbh=true; stopLive(); autoDetectAll(); });
+document.getElementById('captureFrameBtn').addEventListener('click', () => {
+  const v = document.getElementById('liveVideo');
+  if (v.videoWidth && v.videoHeight) {
+    state.nativeW = v.videoWidth; state.nativeH = v.videoHeight;
+    syncCanvasAspectRatio(v.videoWidth, v.videoHeight, 'Kamera');
+  }
+  dbhBgBuffer.getContext('2d').drawImage(v, 0, 0, dbhBgBuffer.width, dbhBgBuffer.height);
+  state.userUploadedDbh = true;
+  state.pose.locked = true;
+  stopGyro(state.pose.gyroActive);
+  stopLive();
+  autoDetectAll();
+  showToast('Foto diambil — sudut giroskop dikunci & dimatikan.');
+});
 
 // === OPT-IN FIELD FEEDBACK PACKAGE EXPORT ===
 document.getElementById('saveFeedbackBtn').addEventListener('click', () => {
