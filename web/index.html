@@ -1353,14 +1353,24 @@ function autoDetectAll() {
   const rct = state.imgRect;
   const imgData = dbhBgBuffer.getContext('2d').getImageData(0, 0, w, h).data;
 
-  // 1. Detect white scale card / tree code plate ROI inside imgRect
+  // 1. Stage 1 — Context First: Tag/Card ROI + ML Angle Classifier + Gyro Pose Fusion
   const roi = detectTagRoi(imgData, w, h);
   state.tagRoi = roi;
   state.cardDetectedAuto = Boolean(roi);
+  const tagCenterX = roi ? (roi.x + roi.w / 2) : null;
+  const tagCenterY = roi ? (roi.y + roi.h / 2) : null;
   if (roi) {
     const cy = roi.y + roi.h / 2;
     state.points.mL.x = roi.x / w; state.points.mL.y = cy / h;
     state.points.mR.x = (roi.x + roi.w) / w; state.points.mR.y = cy / h;
+  }
+
+  const mlPreds = classifyPhotoAngleML(dbhBgBuffer);
+  renderMlAngleUI(mlPreds);
+  const topCls = mlPreds[0] ? mlPreds[0].cls : 'trunk_bark';
+  if (!state.pose.gyroActive) {
+    const pitchPriors = { canopy_upward: 52, branches_foliage: 26, roots_base: -18, aerial_top_down: -65 };
+    state.pose.pitchDeg = pitchPriors[topCls] ?? 0;
   }
 
   // 2. Detect dark uniform studio background from corners of imgRect
@@ -1566,7 +1576,7 @@ function autoDetectAll() {
       if (bandRow[i]) {
         let j = i; while (j < rct.x + rct.w && bandRow[j]) j++;
         const len = j - i;
-        const isBottomFloorBlob = (ry > rY0 + rct.h * 0.72) && (len > rct.w * 0.75);
+        const isBottomFloorBlob = (topCls !== 'trunk_bark') && (ry > rY0 + rct.h * 0.72) && (len > rct.w * 0.70);
         if (len >= 18 && len < rct.w * 0.96 && !isBottomFloorBlob) {
           let ls = 0, ws = 0, ss = 0, leafHits = 0, leafTot = 0;
           const yUp = Math.max(rY0, ry - 5), yDn = Math.min(rY1 - 1, ry + 5);
@@ -1629,8 +1639,14 @@ function autoDetectAll() {
             const meanMid = chain.reduce((a, r) => a + r.mid, 0) / chain.length;
             const centerScore = 1 - Math.min(1, Math.abs(meanMid - (rct.x + rct.w/2)) / Math.max(1, rct.w/2));
             const barkColorBonus = Math.min(14, Math.max(0, medWarm) * 0.65) + (medSat < 32 && medLum >= 50 && medLum <= 240 ? 10 : 0);
+            let tagBonus = 0;
+            if (tagCenterX !== null) {
+              const nearRow = chain.reduce((best, r) => Math.abs(r.y - tagCenterY) < Math.abs(best.y - tagCenterY) ? r : best, chain[0]);
+              if (tagCenterX >= nearRow.xL - 15 && tagCenterX <= nearRow.xR + 15) tagBonus = 65;
+              else tagBonus = Math.max(0, 30 * (1 - Math.abs(tagCenterX - nearRow.mid) / 150));
+            }
             const score = chain.length * 14 + (spanY / 10) + botAnchor * 45 + centerScore * 10
-              + Math.min(20, medW * 0.08) + barkColorBonus + Math.min(10, medLum * 0.05) - res * 0.45;
+              + Math.min(20, medW * 0.08) + barkColorBonus + tagBonus + Math.min(10, medLum * 0.05) - res * 0.45;
             allChains.push({ score, rows: chain, meanMid, medW });
           }
         }
@@ -1765,9 +1781,14 @@ function autoDetectAll() {
         if (bestEdgeX >= 0 && Math.abs(bestEdgeX - lastGood) <= Math.max(12, expHalf * 0.35)) return bestEdgeX;
         return lastGood;
       };
+      const origXL = r.xL, origXR = r.xR, origW = Math.max(12, origXR - origXL);
       const nxL = scanSide(-1), nxR = scanSide(1);
-      if (nxR - nxL >= 14) {
-        r.xL = nxL; r.xR = nxR; r.mid = (nxL + nxR) / 2; r.width = nxR - nxL;
+      const nw = nxR - nxL;
+      const withinBounds = nw >= origW * 0.65 && nw <= origW * 1.35
+        && Math.abs(nxL - origXL) <= Math.max(16, origW * 0.28)
+        && Math.abs(nxR - origXR) <= Math.max(16, origW * 0.28);
+      if (nw >= 14 && withinBounds) {
+        r.xL = nxL; r.xR = nxR; r.mid = (nxL + nxR) / 2; r.width = nw;
       }
     }
 
@@ -1853,15 +1874,11 @@ function autoDetectAll() {
   state.rootPct = (rootCnt / Math.max(1, totalPx)) * 100;
   state.branchPct = (branchCnt / Math.max(1, totalPx)) * 100;
 
-  const mlPreds = classifyPhotoAngleML(dbhBgBuffer);
-  renderMlAngleUI(mlPreds);
-
-  // 4d. Auto-calibrate distance & scale markers (mL/mR) for near vs far shots when no physical card is detected
+  // 4d. Auto-calibrate distance & scale markers (mL/mR) using unified ML + Trunk + Camera Intrinsics
   if (!state.cardDetectedAuto && activeTree) {
     const K = getIntrinsics();
     const mCm = Math.max(0.5, parseFloat(document.getElementById('markerSizeCm').value) || 8.56);
     const hCam = Math.max(0.3, Math.min(3.0, parseFloat(document.getElementById('camHeightInput').value) || 1.45));
-    const topCls = mlPreds[0] ? mlPreds[0].cls : 'trunk_bark';
     const wRatio = activeTree.medW / Math.max(1, rct.w);
     let estZm = (topCls === 'full_tree' || topCls === 'forest_stand')
       ? Math.max(4.5, Math.min(28.0, 1.8 / Math.max(0.04, wRatio)))
