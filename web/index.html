@@ -1401,8 +1401,9 @@ function autoDetectAll() {
       const grRatio = (g - r) / (r + g + 16);
       const isStrongGreen = (exg > 14) || (nexg > 0.048 && g > r + 1 && g > b + 1);
       const isShadedGreen = (g > r + 2 && g >= b - 2 && grRatio > 0.025 && exg > 6);
+      const isDarkShadedGreen = (g > r + 2 && g >= b && lum < 115 && sat >= 6 && exg >= 4);
       const isYellowGreenLeaf = (g >= r - 3 && (g - b) > 22 && exg > 10 && sat > 22);
-      if (isStrongGreen || isShadedGreen || isYellowGreenLeaf) {
+      if (isStrongGreen || isShadedGreen || isDarkShadedGreen || isYellowGreenLeaf) {
         isLeaf[p] = 1;
       }
     }
@@ -1560,7 +1561,8 @@ function autoDetectAll() {
       if (bandRow[i]) {
         let j = i; while (j < rct.x + rct.w && bandRow[j]) j++;
         const len = j - i;
-        if (len >= 18 && len < rct.w * 0.86) {
+        const isBottomFloorBlob = (ry > rY0 + rct.h * 0.72) && (len > rct.w * 0.75);
+        if (len >= 18 && len < rct.w * 0.96 && !isBottomFloorBlob) {
           let ls = 0, ws = 0, ss = 0, leafHits = 0, leafTot = 0;
           const yUp = Math.max(rY0, ry - 5), yDn = Math.min(rY1 - 1, ry + 5);
           for (let k = i; k < j; k++) {
@@ -1570,7 +1572,7 @@ function autoDetectAll() {
           }
           const leafRatio = leafHits / Math.max(1, leafTot);
           if (!(len < 26 && leafRatio > 0.55)) {
-            runs.push({ y: ry, xL: i, xR: j, mid: (i + j) / 2, width: len, lum: ls/len, warm: ws/len, sat: ss/len });
+            runs.push({ y: ry, xL: i, xR: j, mid: (i + j) / 2, width: len, lum: ls/len, warm: ws/len, sat: ss/len, leafRatio });
           }
         }
         i = j;
@@ -1588,7 +1590,8 @@ function autoDetectAll() {
           const dy = nxt.y - seed.y, dx = nxt.mid - seed.mid;
           const slope = dx / dy;
           if (Math.abs(slope) > 1.85) continue;
-          if (nxt.width < 0.45 * seed.width || nxt.width > 1.65 * seed.width) continue;
+          if (nxt.width < 0.48 * seed.width || nxt.width > 1.24 * seed.width) continue;
+          if (nxt.leafRatio > 0.32 && nxt.width > seed.width * 1.05) continue;
           const chain = [seed, nxt];
           let curSlope = slope, cur = nxt;
           for (let k = nIdx - 1; k >= 0; k--) {
@@ -1597,8 +1600,9 @@ function autoDetectAll() {
             const predMid = cur.mid + curSlope * (rowRuns[k].y - cur.y);
             let bestC = null, bestErr = 1e9;
             for (const c of cands) {
+              if (c.leafRatio > 0.32 && c.width > cur.width * 1.05) continue;
               const err = Math.abs(c.mid - predMid);
-              if (err < Math.max(44, cur.width * 0.8) && c.width >= 0.42 * cur.width && c.width <= 1.60 * cur.width) {
+              if (err < Math.max(40, cur.width * 0.72) && c.width >= 0.48 * cur.width && c.width <= 1.22 * cur.width) {
                 if (err < bestErr) { bestErr = err; bestC = c; }
               }
             }
@@ -1724,27 +1728,36 @@ function autoDetectAll() {
     if (coreR.length < 6) return;
     const barkR = median(coreR), barkG = median(coreG), barkB = median(coreB), barkLum = median(coreL);
     const barkRG = barkR - barkG, barkGB = barkG - barkB;
-    const lumTol = Math.max(48, barkLum * 0.45);
+    const lumTol = Math.max(68, barkLum * 0.65);
     const midFit = theilSenFit(ch.rows.map(r => ({ y: r.y, x: r.mid })));
-    const maxHalf = Math.max(16, Math.min(rct.w * 0.44, ch.medW * 0.85));
+    const maxHalf = Math.max(16, Math.min(rct.w * 0.48, ch.medW * 0.78));
 
     for (const r of ch.rows) {
       const cx = Math.max(rX0 + 2, Math.min(rX1 - 3, Math.round(midFit.a + midFit.m * r.y)));
+      const expHalf = Math.max(10, r.width * 0.5);
       const scanSide = (dir) => {
-        let lastGood = cx, miss = 0;
+        let lastGood = cx, miss = 0, bestEdgeX = -1, bestEdgeScore = 0;
         const limit = dir < 0 ? Math.max(rX0, cx - maxHalf) : Math.min(rX1 - 1, cx + maxHalf);
+        const minSnapDist = expHalf * 0.65, maxSnapDist = expHalf * 1.25;
         for (let x = cx; dir < 0 ? x >= limit : x <= limit; x += dir) {
           const p = r.y * w + x;
           if (isLeaf[p] || isSky[p]) { miss++; if (miss >= 3) break; continue; }
           const i = p * 4, pr = imgData[i], pg = imgData[i+1], pb = imgData[i+2];
           const dChroma = Math.abs((pr - pg) - barkRG) + Math.abs((pg - pb) - barkGB);
           const dLum = Math.abs(lumBuf[p] - barkLum);
+          const dist = Math.abs(x - cx);
+          if (dist >= minSnapDist && dist <= maxSnapDist && x - 2 >= rX0 && x + 2 < rX1) {
+            const iL = (r.y * w + (x - 2)) * 4, iR = (r.y * w + (x + 2)) * 4;
+            const eScore = Math.abs(imgData[iR] - imgData[iL]) + Math.abs(imgData[iR+1] - imgData[iL+1]) + Math.abs(imgData[iR+2] - imgData[iL+2]);
+            if (eScore > bestEdgeScore && eScore > 48) { bestEdgeScore = eScore; bestEdgeX = x; }
+          }
           if (dChroma <= 34 && dLum <= lumTol) {
             lastGood = x; miss = 0;
           } else {
             miss++; if (miss >= 3) break;
           }
         }
+        if (bestEdgeX >= 0 && Math.abs(bestEdgeX - lastGood) <= Math.max(12, expHalf * 0.35)) return bestEdgeX;
         return lastGood;
       };
       const nxL = scanSide(-1), nxR = scanSide(1);
@@ -1757,7 +1770,7 @@ function autoDetectAll() {
     const lFit = theilSenFit(ch.rows.map(r => ({ y: r.y, x: r.xL })));
     const rFit = theilSenFit(ch.rows.map(r => ({ y: r.y, x: r.xR })));
     const newMedW = median(ch.rows.map(r => r.width));
-    const maxDev = Math.max(10, newMedW * 0.14);
+    const maxDev = Math.max(8, newMedW * 0.10);
     for (const r of ch.rows) {
       const expL = lFit.a + lFit.m * r.y, expR = rFit.a + rFit.m * r.y;
       if (Math.abs(r.xL - expL) > maxDev) r.xL = expL + Math.sign(r.xL - expL) * maxDev;
