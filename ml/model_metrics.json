@@ -1,29 +1,29 @@
 {
-  "updated_at": "2026-12-18T11:57:53Z",
+  "updated_at": "2026-12-18T11:59:11Z",
   "best_model": "MLP-32",
   "leaderboard": [
     {
       "model": "LogReg-Strong",
-      "cv_accuracy_7": 0.2381
+      "cv_accuracy_7": 0.2857
     },
     {
       "model": "LogReg-Med",
-      "cv_accuracy_7": 0.2381
+      "cv_accuracy_7": 0.2619
     },
     {
       "model": "MLP-32",
-      "cv_accuracy_7": 0.2619
+      "cv_accuracy_7": 0.2976
     },
     {
       "model": "MLP-64x32",
-      "cv_accuracy_7": 0.2619
+      "cv_accuracy_7": 0.2738
     }
   ],
-  "train_samples": 42,
+  "train_samples": 84,
   "golden_samples": 14,
   "n_folds": 5,
-  "cv_accuracy_7": 0.2619,
-  "golden_accuracy_7": 0.3571,
+  "cv_accuracy_7": 0.2976,
+  "golden_accuracy_7": 0.5714,
   "active_classes": [
     "aerial_top_down",
     "branches_foliage",
