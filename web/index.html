@@ -1706,6 +1706,71 @@ function autoDetectAll() {
       if (distinct.length >= 3) break;
     }
   }
+  // Color-guided bark-core refinement: lock xL/xR to actual trunk RGB & eliminate edge zigzags ("meliuk")
+  const refineTreeByBarkColor = (ch) => {
+    if (!ch || ch.isHorizontal || ch.rows.length < 3) return;
+    const coreR = [], coreG = [], coreB = [], coreL = [];
+    for (const r of ch.rows) {
+      const x0 = Math.max(rX0, Math.round(r.xL + r.width * 0.25));
+      const x1 = Math.min(rX1 - 1, Math.round(r.xR - r.width * 0.25));
+      const step = Math.max(1, Math.floor((x1 - x0) / 8));
+      for (let x = x0; x <= x1; x += step) {
+        const p = r.y * w + x;
+        if (isLeaf[p] || isSky[p]) continue;
+        const i = p * 4;
+        coreR.push(imgData[i]); coreG.push(imgData[i+1]); coreB.push(imgData[i+2]); coreL.push(lumBuf[p]);
+      }
+    }
+    if (coreR.length < 6) return;
+    const barkR = median(coreR), barkG = median(coreG), barkB = median(coreB), barkLum = median(coreL);
+    const barkRG = barkR - barkG, barkGB = barkG - barkB;
+    const lumTol = Math.max(48, barkLum * 0.45);
+    const midFit = theilSenFit(ch.rows.map(r => ({ y: r.y, x: r.mid })));
+    const maxHalf = Math.max(16, Math.min(rct.w * 0.44, ch.medW * 0.85));
+
+    for (const r of ch.rows) {
+      const cx = Math.max(rX0 + 2, Math.min(rX1 - 3, Math.round(midFit.a + midFit.m * r.y)));
+      const scanSide = (dir) => {
+        let lastGood = cx, miss = 0;
+        const limit = dir < 0 ? Math.max(rX0, cx - maxHalf) : Math.min(rX1 - 1, cx + maxHalf);
+        for (let x = cx; dir < 0 ? x >= limit : x <= limit; x += dir) {
+          const p = r.y * w + x;
+          if (isLeaf[p] || isSky[p]) { miss++; if (miss >= 3) break; continue; }
+          const i = p * 4, pr = imgData[i], pg = imgData[i+1], pb = imgData[i+2];
+          const dChroma = Math.abs((pr - pg) - barkRG) + Math.abs((pg - pb) - barkGB);
+          const dLum = Math.abs(lumBuf[p] - barkLum);
+          if (dChroma <= 34 && dLum <= lumTol) {
+            lastGood = x; miss = 0;
+          } else {
+            miss++; if (miss >= 3) break;
+          }
+        }
+        return lastGood;
+      };
+      const nxL = scanSide(-1), nxR = scanSide(1);
+      if (nxR - nxL >= 14) {
+        r.xL = nxL; r.xR = nxR; r.mid = (nxL + nxR) / 2; r.width = nxR - nxL;
+      }
+    }
+
+    // Clamp single-row branch/background bumps against robust Theil-Sen edge lines
+    const lFit = theilSenFit(ch.rows.map(r => ({ y: r.y, x: r.xL })));
+    const rFit = theilSenFit(ch.rows.map(r => ({ y: r.y, x: r.xR })));
+    const newMedW = median(ch.rows.map(r => r.width));
+    const maxDev = Math.max(10, newMedW * 0.14);
+    for (const r of ch.rows) {
+      const expL = lFit.a + lFit.m * r.y, expR = rFit.a + rFit.m * r.y;
+      if (Math.abs(r.xL - expL) > maxDev) r.xL = expL + Math.sign(r.xL - expL) * maxDev;
+      if (Math.abs(r.xR - expR) > maxDev) r.xR = expR + Math.sign(r.xR - expR) * maxDev;
+      if (r.xR - r.xL >= 12) {
+        r.mid = (r.xL + r.xR) / 2; r.width = r.xR - r.xL;
+      }
+    }
+    ch.meanMid = ch.rows.reduce((a, r) => a + r.mid, 0) / ch.rows.length;
+    ch.medW = median(ch.rows.map(r => r.width));
+  };
+  distinct.forEach(refineTreeByBarkColor);
+
   state.candidateTrees = distinct;
   state.activeTreeIdx = 0;
 
@@ -1970,9 +2035,12 @@ function renderAll() {
     }
     if (state.leftEdgeFit && state.rightEdgeFit) {
       const l = state.leftEdgeFit, rt = state.rightEdgeFit;
+      const rct = state.imgRect;
+      const yStart = state.trunkSpan ? Math.max(rct.y, state.trunkSpan.minY - 12) : rct.y;
+      const yEnd = state.trunkSpan ? Math.min(rct.y + rct.h, state.trunkSpan.maxY + 12) : (rct.y + rct.h);
       dbhCtx.strokeStyle = 'rgba(10,132,255,0.35)'; dbhCtx.lineWidth = 1.25; dbhCtx.setLineDash([6,4]);
-      dbhCtx.beginPath(); dbhCtx.moveTo(l.a + l.m*0, 0); dbhCtx.lineTo(l.a + l.m*h, h); dbhCtx.stroke();
-      dbhCtx.beginPath(); dbhCtx.moveTo(rt.a + rt.m*0, 0); dbhCtx.lineTo(rt.a + rt.m*h, h); dbhCtx.stroke();
+      dbhCtx.beginPath(); dbhCtx.moveTo(l.a + l.m * yStart, yStart); dbhCtx.lineTo(l.a + l.m * yEnd, yEnd); dbhCtx.stroke();
+      dbhCtx.beginPath(); dbhCtx.moveTo(rt.a + rt.m * yStart, yStart); dbhCtx.lineTo(rt.a + rt.m * yEnd, yEnd); dbhCtx.stroke();
     }
     const placedPills = [];
     const drawSmartPill = (text, cx, cy, bg, align = 'center') => {
