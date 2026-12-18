@@ -1219,27 +1219,34 @@ function detectTagRoi(imgData, w, h) {
     const bw = bx.maxX - bx.minX, bh = (bx.maxY - bx.minY) + 2;
     if (bw < 22 || bw > maxBoxW || bh < 14 || bh > maxBoxH) continue;
     const aspect = bw / Math.max(1, bh);
-    if (aspect < 0.75 || aspect > 3.2) continue;
+    if (aspect < 1.05 || aspect > 2.6) continue;
     const fillRatio = bx.whitePx / Math.max(1, bw * bh);
-    if (fillRatio < 0.42) continue;
+    if (fillRatio < 0.56) continue;
 
-    // Reject outdoor sky gaps: check 6px outer ring around candidate box
-    let ringTot = 0, ringSky = 0;
+    // Require sharp card-to-background contrast & reject sky/white-bark patches
+    let ringTot = 0, ringSky = 0, ringLumSum = 0, innerLumSum = 0, innerTot = 0;
     const pad = 6;
     const rx0 = Math.max(0, bx.minX - pad), rx1 = Math.min(w - 1, bx.maxX + pad);
     const ry0 = Math.max(0, bx.minY - pad), ry1 = Math.min(h - 1, bx.maxY + pad);
     for (let yy = ry0; yy <= ry1; yy += 3) {
       for (let xx = rx0; xx <= rx1; xx += 3) {
-        if (xx >= bx.minX && xx <= bx.maxX && yy >= bx.minY && yy <= bx.maxY) continue;
         const k = (yy * w + xx) * 4;
         const rr = imgData[k], gg = imgData[k + 1], bb = imgData[k + 2];
         const lum = 0.299 * rr + 0.587 * gg + 0.114 * bb;
+        if (xx >= bx.minX && xx <= bx.maxX && yy >= bx.minY && yy <= bx.maxY) {
+          innerLumSum += lum; innerTot++;
+          continue;
+        }
         const sat = Math.max(rr, gg, bb) - Math.min(rr, gg, bb);
         if (((bb - rr) > 14 && bb > 95) || (lum > 232 && sat < 22)) ringSky++;
+        ringLumSum += lum;
         ringTot++;
       }
     }
-    if (ringTot > 0 && (ringSky / ringTot) > 0.35) continue;
+    if (ringTot > 0 && (ringSky / ringTot) > 0.25) continue;
+    const meanInnerLum = innerLumSum / Math.max(1, innerTot);
+    const meanOuterLum = ringLumSum / Math.max(1, ringTot);
+    if (meanInnerLum - meanOuterLum < 28) continue;
 
     const score = fillRatio * Math.sqrt(bw * bh);
     if (score > bestScore) {
@@ -1874,20 +1881,30 @@ function autoDetectAll() {
   state.rootPct = (rootCnt / Math.max(1, totalPx)) * 100;
   state.branchPct = (branchCnt / Math.max(1, totalPx)) * 100;
 
-  // 4d. Auto-calibrate distance & scale markers (mL/mR) using unified ML + Trunk + Camera Intrinsics
+  // 4d. Auto-calibrate distance & scale markers (mL/mR) without cancelling trunk width
   if (!state.cardDetectedAuto && activeTree) {
     const K = getIntrinsics();
     const mCm = Math.max(0.5, parseFloat(document.getElementById('markerSizeCm').value) || 8.56);
     const hCam = Math.max(0.3, Math.min(3.0, parseFloat(document.getElementById('camHeightInput').value) || 1.45));
     const wRatio = activeTree.medW / Math.max(1, rct.w);
-    let estZm = (topCls === 'full_tree' || topCls === 'forest_stand')
-      ? Math.max(4.5, Math.min(28.0, 1.8 / Math.max(0.04, wRatio)))
-      : Math.max(1.2, Math.min(8.5, 0.75 / Math.max(0.06, wRatio)));
-    if (activeTree.rows[activeTree.rows.length - 1].y >= rct.y + rct.h * 0.76) {
+    const distByClass = {
+      trunk_bark: wRatio > 0.38 ? 1.35 : wRatio > 0.20 ? 1.95 : 2.8,
+      roots_base: 2.6,
+      branches_foliage: 5.5,
+      forest_stand: 8.5,
+      full_tree: 11.5,
+      canopy_upward: 9.0,
+      aerial_top_down: 18.0
+    };
+    let estZm = distByClass[topCls] ?? 2.4;
+    if (activeTree.rows[activeTree.rows.length - 1].y >= rct.y + rct.h * 0.68) {
       const botV = (activeTree.rows[activeTree.rows.length - 1].y / h) * state.nativeH;
       const thetaBot = Math.atan((K.cy - botV) / Math.max(1, K.fy));
       const depr = -(state.pose.pitchDeg * Math.PI / 180) - thetaBot;
-      if (depr > 0.08) estZm = Math.max(1.2, Math.min(30.0, hCam / Math.tan(depr)));
+      if (depr > 0.06) {
+        const geomZm = Math.max(1.1, Math.min(28.0, hCam / Math.tan(depr)));
+        estZm = 0.7 * geomZm + 0.3 * estZm;
+      }
     }
     const cardPx = Math.max(6, Math.min(rct.w * 0.35, (mCm / (estZm * 100)) * K.fx * (rct.w / Math.max(1, state.nativeW))));
     const cyM = (state.points.tL.y + state.points.tR.y) / 2;
