@@ -2,7 +2,7 @@ name: WanaScan Continuous Training
 
 on:
   schedule:
-    - cron: "0 2 * * 1" # Setiap Senin 09:00 WIB
+    - cron: "0 2 * * *" # Setiap hari 09:00 WIB
   push:
     paths:
       - "datasets/wanagama_field_photos/**"
@@ -29,7 +29,7 @@ jobs:
         run: pip install -r ml/requirements.txt
 
       - name: Run continuous ingest, 5-fold CV & export model
-        run: python ml/train_pipeline.py --per-class 6 --golden-per-class 2
+        run: python ml/train_pipeline.py --add-per-class 3 --golden-per-class 2 --max-per-class 150
 
       - name: Commit updated model & metrics
         run: |

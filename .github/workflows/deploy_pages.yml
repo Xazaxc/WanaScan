@@ -5,6 +5,9 @@ on:
     branches: ["main"]
     paths:
       - "web/**"
+  workflow_run:
+    workflows: ["WanaScan Continuous Training"]
+    types: [completed]
   workflow_dispatch:
 
 permissions:

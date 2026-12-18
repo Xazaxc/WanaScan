@@ -129,7 +129,12 @@ def _search_wikimedia(query: str, limit: int = 12) -> list[str]:
     return urls
 
 
-def fetch_wikimedia_images(per_class: int = 6, golden_per_class: int = 2) -> int:
+def fetch_wikimedia_images(
+    per_class: int = 6,
+    golden_per_class: int = 2,
+    add_per_class: int = 0,
+    max_per_class: int = 150,
+) -> int:
     seen = load_seen_hashes()
     added_total = 0
 
@@ -141,24 +146,35 @@ def fetch_wikimedia_images(per_class: int = 6, golden_per_class: int = 2) -> int
 
         existing_field = len(list(field_cls_dir.glob("*.jpg")))
         existing_golden = len(list(golden_cls_dir.glob("*.jpg")))
-        if existing_field >= max(0, per_class - golden_per_class) and existing_golden >= golden_per_class:
-            print(f"[INGEST] {cls}: sudah cukup ({existing_field} train, {existing_golden} golden)")
+        if existing_field >= max_per_class and existing_golden >= golden_per_class:
+            print(f"[INGEST] {cls}: batas maksimal tercapai ({existing_field} train, {existing_golden} golden)")
+            continue
+
+        if add_per_class > 0:
+            target_add = min(add_per_class, max(0, max_per_class - existing_field) + max(0, golden_per_class - existing_golden))
+        else:
+            if existing_field >= max(0, per_class - golden_per_class) and existing_golden >= golden_per_class:
+                print(f"[INGEST] {cls}: sudah cukup ({existing_field} train, {existing_golden} golden)")
+                continue
+            target_add = per_class
+
+        if target_add <= 0:
             continue
         need_golden = max(0, golden_per_class - existing_golden)
         added_cls = 0
 
         for query in CLASS_QUERIES[cls]:
-            if added_cls >= per_class:
+            if added_cls >= target_add:
                 break
             time.sleep(0.8)
             try:
-                urls = _search_wikimedia(query, limit=12)
+                urls = _search_wikimedia(query, limit=15)
             except Exception as exc:
                 print(f"[WARN] Search gagal ({cls} / {query}): {exc}")
                 continue
 
             for img_url in urls:
-                if added_cls >= per_class:
+                if added_cls >= target_add:
                     break
                 try:
                     raw = _http_get_with_retry(img_url, timeout=15)
@@ -475,13 +491,20 @@ def train_and_export() -> dict:
 
 def main() -> None:
     parser = argparse.ArgumentParser(description="WanaScan continuous ingest & training pipeline")
-    parser.add_argument("--per-class", type=int, default=6, help="Foto baru Wikimedia per kelas")
+    parser.add_argument("--per-class", type=int, default=6, help="Target awal foto per kelas")
+    parser.add_argument("--add-per-class", type=int, default=0, help="Tambahan foto baru per kelas tiap run harian")
+    parser.add_argument("--max-per-class", type=int, default=150, help="Batas maksimal foto latih per kelas")
     parser.add_argument("--golden-per-class", type=int, default=2, help="Minimal foto golden_eval_set per kelas")
     parser.add_argument("--skip-ingest", action="store_true", help="Lewati unduh Wikimedia")
     args = parser.parse_args()
 
     if not args.skip_ingest:
-        added = fetch_wikimedia_images(per_class=args.per_class, golden_per_class=args.golden_per_class)
+        added = fetch_wikimedia_images(
+            per_class=args.per_class,
+            golden_per_class=args.golden_per_class,
+            add_per_class=args.add_per_class,
+            max_per_class=args.max_per_class,
+        )
         print(f"[INGEST] Total foto baru: {added}")
 
     fb = validate_feedback_metadata()
