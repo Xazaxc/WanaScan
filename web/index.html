@@ -460,32 +460,48 @@
       </div>
     </details>
 
-    <!-- 2. KALIBRASI, SENSOR 3D & DETAIL TEKNIS -->
+    <!-- 2. PENGATURAN PENGUKURAN & KALIBRASI -->
     <details class="apple-disclosure card p-5">
       <summary class="flex items-center justify-between gap-3">
         <div>
-          <h2 class="text-sm sm:text-base font-semibold">Kalibrasi, Sensor 3D &amp; Detail Teknis</h2>
-          <p class="text-xs mt-0.5" style="color: var(--muted);">Skala kartu, berat jenis kayu, tinggi kamera, kemiringan lahan, sudut ML, OCR, dan rumus.</p>
+          <h2 class="text-sm sm:text-base font-semibold">Pengaturan Pengukuran &amp; Kalibrasi (Opsional)</h2>
+          <p class="text-xs mt-0.5" style="color: var(--muted);">Ubah ukuran kartu pembanding, tinggi kamera, kemiringan tanah, atau lihat detail deteksi.</p>
         </div>
         <svg class="chev w-5 h-5 shrink-0" style="color: var(--muted);" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><path fill-rule="evenodd" d="M5.23 7.21a.75.75 0 011.06.02L10 11.168l3.71-3.938a.75.75 0 111.08 1.04l-4.25 4.5a.75.75 0 01-1.08 0l-4.25-4.5a.75.75 0 01.02-1.06z" clip-rule="evenodd"/></svg>
       </summary>
       <div class="pt-4 mt-4 border-t space-y-5" style="border-color: var(--hairline);">
 
-        <!-- Parameter Kalibrasi -->
-        <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
-          <label class="block"><span class="field-label">Skala Kartu (cm)</span><input id="markerSizeCm" type="number" min="2" max="50" step="0.1" value="8.56" class="w-full" title="Lebar kartu skala (cm)"></label>
-          <label class="block"><span class="field-label">Berat Jenis (ρ)</span><input id="woodDensityInput" type="number" min="0.15" max="1.30" step="0.01" value="0.60" class="w-full" title="Berat jenis kayu ρ (g/cm³)"></label>
-          <label class="block"><span class="field-label">Tinggi Kamera (m)</span><input id="camHeightInput" type="number" min="0.4" max="2.5" step="0.05" value="1.45" class="w-full"></label>
-          <label class="block"><span class="field-label">Kemiringan Lahan (°)</span><input id="groundSlopeInput" type="number" min="-35" max="35" step="1" value="0" class="w-full"></label>
+        <!-- Parameter Kalibrasi (Ramah Pemula) -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+          <label class="block well p-3">
+            <span class="field-label font-semibold" style="color: var(--ink);">Lebar Kartu Pembanding (cm)</span>
+            <input id="markerSizeCm" type="number" min="2" max="50" step="0.1" value="8.56" class="w-full" title="Lebar kartu skala (cm)">
+            <span class="block text-[10.5px] mt-1.5 leading-snug" style="color: var(--muted);">Ukuran kartu/label di batang. Kartu ATM/KTP = 8,56 cm.</span>
+          </label>
+          <label class="block well p-3">
+            <span class="field-label font-semibold" style="color: var(--ink);">Kepadatan Kayu (g/cm³)</span>
+            <input id="woodDensityInput" type="number" min="0.15" max="1.30" step="0.01" value="0.60" class="w-full" title="Berat jenis kayu ρ (g/cm³)">
+            <span class="block text-[10.5px] mt-1.5 leading-snug" style="color: var(--muted);">Untuk hitung karbon. Rata-rata = 0,60 (Jati ~0,65, Sengon ~0,35).</span>
+          </label>
+          <label class="block well p-3">
+            <span class="field-label font-semibold" style="color: var(--ink);">Tinggi Kamera (m)</span>
+            <input id="camHeightInput" type="number" min="0.4" max="2.5" step="0.05" value="1.45" class="w-full">
+            <span class="block text-[10.5px] mt-1.5 leading-snug" style="color: var(--muted);">Jarak HP ke tanah saat memfoto (setinggi dada ≈ 1,45 m).</span>
+          </label>
+          <label class="block well p-3">
+            <span class="field-label font-semibold" style="color: var(--ink);">Kemiringan Tanah (°)</span>
+            <input id="groundSlopeInput" type="number" min="-35" max="35" step="1" value="0" class="w-full">
+            <span class="block text-[10.5px] mt-1.5 leading-snug" style="color: var(--muted);">Isi 0 jika tanah datar, (+) jika menanjak, (-) jika menurun.</span>
+          </label>
         </div>
 
-        <!-- Metrik Optik & Pose -->
+        <!-- Ringkasan Posisi Kamera (Otomatis) -->
         <div class="grid grid-cols-2 sm:grid-cols-5 gap-2 text-center">
-          <div class="metric-tile"><span class="block text-[10px]" style="color: var(--muted);">Tinggi Ukur</span><strong id="outMeasH" class="num text-xs font-semibold mt-0.5 block">1.30 m</strong></div>
-          <div class="metric-tile"><span class="block text-[10px]" style="color: var(--muted);">Faktor Taper</span><strong id="outTaperFactor" class="num text-xs font-semibold mt-0.5 block">×1.00</strong></div>
-          <div class="metric-tile"><span class="block text-[10px]" style="color: var(--muted);">Pitch</span><strong id="outPitch" class="num text-xs font-semibold mt-0.5 block">0.0°</strong></div>
-          <div class="metric-tile"><span class="block text-[10px]" style="color: var(--muted);">Yaw</span><strong id="outYaw" class="num text-xs font-semibold mt-0.5 block">0.0°</strong></div>
-          <div class="metric-tile"><span class="block text-[10px]" style="color: var(--muted);">Roll</span><strong id="outRoll" class="num text-xs font-semibold mt-0.5 block">0.0°</strong></div>
+          <div class="metric-tile"><span class="block text-[10px]" style="color: var(--muted);">Tinggi Ukur Batang</span><strong id="outMeasH" class="num text-xs font-semibold mt-0.5 block">1.30 m</strong></div>
+          <div class="metric-tile"><span class="block text-[10px]" style="color: var(--muted);">Koreksi Bentuk Batang</span><strong id="outTaperFactor" class="num text-xs font-semibold mt-0.5 block">×1.00</strong></div>
+          <div class="metric-tile"><span class="block text-[10px]" style="color: var(--muted);">Dongak / Menunduk</span><strong id="outPitch" class="num text-xs font-semibold mt-0.5 block">0.0°</strong></div>
+          <div class="metric-tile"><span class="block text-[10px]" style="color: var(--muted);">Menghadap Samping</span><strong id="outYaw" class="num text-xs font-semibold mt-0.5 block">0.0°</strong></div>
+          <div class="metric-tile"><span class="block text-[10px]" style="color: var(--muted);">Miring Kamera</span><strong id="outRoll" class="num text-xs font-semibold mt-0.5 block">0.0°</strong></div>
         </div>
 
         <!-- Diagnostik Lensa, Segmentasi & Sudut ML -->
