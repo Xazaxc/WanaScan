@@ -784,8 +784,14 @@ def train_and_export() -> dict:
 
     same_cls_count = prev_n_cls == len(present_classes)
     same_arch = prev_arch == "hog_rbf224_tta"
-    if golden_acc is not None and WEB_MODEL_FILE.exists() and same_cls_count and same_arch and golden_acc < prev_golden:
-        print(f"[HOLD] Golden accuracy turun ({golden_acc:.4f} < {prev_golden:.4f}), model web tidak ditimpa.")
+    prev_cv7 = float(prev_web_model.get("cv_accuracy_7", 0.0) or 0.0) if isinstance(locals().get("prev_web_model"), dict) else 0.0
+    if WEB_MODEL_FILE.exists() and prev_cv7 == 0.0:
+        try:
+            prev_cv7 = float(json.loads(WEB_MODEL_FILE.read_text(encoding="utf-8")).get("cv_accuracy_7", 0.0) or 0.0)
+        except Exception:
+            prev_cv7 = 0.0
+    if WEB_MODEL_FILE.exists() and same_cls_count and same_arch and ((golden_acc is not None and golden_acc < prev_golden) or export_cv_acc < prev_cv7):
+        print(f"[HOLD] Akurasi belum melampaui model web aktif (CV {export_cv_acc:.4f} vs {prev_cv7:.4f}), model web tidak ditimpa.")
     else:
         WEB_MODEL_FILE.parent.mkdir(parents=True, exist_ok=True)
         WEB_MODEL_FILE.write_text(json.dumps(exported_model, separators=(",", ":")), encoding="utf-8")

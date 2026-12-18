@@ -1006,7 +1006,7 @@ async function loadLocalTrainedModel() {
     const m = await resp.json();
     if (!m || !Array.isArray(m.mu) || !Array.isArray(m.sd)) return false;
     localModelMeta = m;
-    const canUpgradeRbf = m.arch === 'hog_rbf224_tta' && Array.isArray(m.P) && Array.isArray(m.Z) && Array.isArray(m.A) && (m.train_samples >= 150 && (m.cv_accuracy_7 || 0) >= 0.55);
+    const canUpgradeRbf = m.arch === 'hog_rbf224_tta' && Array.isArray(m.P) && Array.isArray(m.Z) && Array.isArray(m.A) && (m.train_samples >= 150 && (m.cv_accuracy_7 || 0) >= (ANGLE_MODEL.cv_accuracy_7 || 0.615));
     if (canUpgradeRbf) {
       ANGLE_MODEL = m;
       _ANGLE_ANC_NORM = computeAnchorNorms(ANGLE_MODEL);
@@ -1287,8 +1287,13 @@ function applySelectedTree(treeObj, w, h) {
   }
   state.trunkSpan = { minY: tracked[0].y, maxY: tracked[tracked.length - 1].y };
 
-  const leftFit = theilSenFit(tracked.map(r => ({ y: r.y, x: r.xL })));
-  const rightFit = theilSenFit(tracked.map(r => ({ y: r.y, x: r.xR })));
+  const wMidAll = median(tracked.map(r => r.width));
+  const taperRows = tracked.length >= 5
+    ? tracked.filter((r, idx) => !(idx >= Math.floor(tracked.length * 0.8) && r.width > wMidAll * 1.32))
+    : tracked;
+  const fitRows = taperRows.length >= 3 ? taperRows : tracked;
+  const leftFit = theilSenFit(fitRows.map(r => ({ y: r.y, x: r.xL })));
+  const rightFit = theilSenFit(fitRows.map(r => ({ y: r.y, x: r.xR })));
   state.leftEdgeFit = leftFit; state.rightEdgeFit = rightFit;
 
   const c = rightFit.m - leftFit.m;
@@ -1527,8 +1532,8 @@ function autoDetectAll() {
     state.outerContour = null;
   }
 
-  // 4. Multi-hypothesis diagonal trunk chain tracker (handles steep tilt ±62 deg & selects target tree)
-  const yNorms = [0.16, 0.22, 0.28, 0.34, 0.40, 0.46, 0.52, 0.58, 0.64, 0.70, 0.76, 0.82, 0.87];
+  // 4. Multi-hypothesis diagonal trunk chain tracker (19-row dense scan, handles steep tilt ±62 deg)
+  const yNorms = [0.14, 0.18, 0.22, 0.26, 0.31, 0.35, 0.39, 0.44, 0.48, 0.52, 0.56, 0.61, 0.65, 0.69, 0.73, 0.78, 0.82, 0.86, 0.90];
   const rowRuns = [];
   const bandRow = new Uint8Array(w);
   for (const yn of yNorms) {
@@ -1775,6 +1780,13 @@ function autoDetectAll() {
       const expL = lFit.a + lFit.m * r.y, expR = rFit.a + rFit.m * r.y;
       if (Math.abs(r.xL - expL) > maxDev) r.xL = expL + Math.sign(r.xL - expL) * maxDev;
       if (Math.abs(r.xR - expR) > maxDev) r.xR = expR + Math.sign(r.xR - expR) * maxDev;
+    }
+    for (let k = 1; k < ch.rows.length - 1; k++) {
+      const sL = 0.25 * ch.rows[k - 1].xL + 0.5 * ch.rows[k].xL + 0.25 * ch.rows[k + 1].xL;
+      const sR = 0.25 * ch.rows[k - 1].xR + 0.5 * ch.rows[k].xR + 0.25 * ch.rows[k + 1].xR;
+      if (sR - sL >= 12) { ch.rows[k].xL = sL; ch.rows[k].xR = sR; }
+    }
+    for (const r of ch.rows) {
       if (r.xR - r.xL >= 12) {
         r.mid = (r.xL + r.xR) / 2; r.width = r.xR - r.xL;
       }
