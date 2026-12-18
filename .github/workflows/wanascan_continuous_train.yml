@@ -35,6 +35,6 @@ jobs:
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add web/wanascan_local_model.json ml/model_metrics.json datasets/seen_md5.json datasets/wanagama_field_photos datasets/golden_eval_set
+          git add web/wanascan_local_model.json ml/model_metrics.json datasets/seen_md5.json datasets/seen_dhash.json datasets/wanagama_field_photos datasets/golden_eval_set
           git diff --staged --quiet || git commit -m "chore(ml): update WanaScan angle model & dataset"
           git push
