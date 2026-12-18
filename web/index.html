@@ -1372,30 +1372,97 @@ function autoDetectAll() {
   const darkBg = median(cornerLums) < 25;
   state.darkBg = darkBg;
 
-  // 3. Per-pixel wood vs shadowed-foliage vs sky classification (inside imgRect)
+  // 3. Multi-cue per-pixel classification: sky flood-fill, foliage (olive/shaded/bright), and wood (incl. grey/white bark)
   const isWood = new Uint8Array(w * h);
+  const isLeaf = new Uint8Array(w * h);
+  const isSky = new Uint8Array(w * h);
   const lumBuf = new Float32Array(w * h);
   const warmBuf = new Float32Array(w * h);
+  const satBuf = new Float32Array(w * h);
+  const gradBuf = new Float32Array(w * h);
+  const skyCand = new Uint8Array(w * h);
   const maskCtx = woodMaskCanvas.getContext('2d');
   const maskImg = maskCtx.createImageData(w, h);
-  let woodCnt = 0, leafCnt = 0, totalPx = 0;
-  for (let y = rct.y; y < rct.y + rct.h; y++) {
-    for (let x = rct.x; x < rct.x + rct.w; x++) {
+  const rX0 = rct.x, rY0 = rct.y, rX1 = rct.x + rct.w, rY1 = rct.y + rct.h;
+
+  // Pass 3a: Luminance, warmth, saturation, and sky/leaf pre-cues
+  for (let y = rY0; y < rY1; y++) {
+    for (let x = rX0; x < rX1; x++) {
       const p = y * w + x, i = p * 4, r = imgData[i], g = imgData[i+1], b = imgData[i+2];
       const lum = 0.299*r + 0.587*g + 0.114*b;
-      lumBuf[p] = lum; warmBuf[p] = r - b;
       const sat = Math.max(r, g, b) - Math.min(r, g, b);
+      lumBuf[p] = lum;
+      warmBuf[p] = r - b;
+      satBuf[p] = sat;
+
+      // Broadened foliage cues: bright green, shaded/olive green, and sunlit yellow-green leaves
       const exg = 2*g - r - b;
       const nexg = exg / (r + g + b + 18);
-      const isGreen = (exg > 16) || (nexg > 0.055 && g > r + 2 && g > b + 2);
-      const isBlueSky = (b - r > 14) && b > 95;
-      const isWhiteSky = (lum > 232) && (sat < 22) && (b >= r - 2);
-      const isDark = darkBg ? (lum < 22) : (lum < 34);
+      const grRatio = (g - r) / (r + g + 16);
+      const isStrongGreen = (exg > 14) || (nexg > 0.048 && g > r + 1 && g > b + 1);
+      const isShadedGreen = (g > r + 2 && g >= b - 2 && grRatio > 0.025 && exg > 6);
+      const isYellowGreenLeaf = (g >= r - 3 && (g - b) > 22 && exg > 10 && sat > 22);
+      if (isStrongGreen || isShadedGreen || isYellowGreenLeaf) {
+        isLeaf[p] = 1;
+      }
+    }
+  }
+
+  // Pass 3b: Step-2 local texture/gradient magnitude (distinguishes smooth sky from textured grey/white bark)
+  for (let y = rY0; y < rY1; y++) {
+    const ym = Math.max(rY0, y - 2), yp = Math.min(rY1 - 1, y + 2);
+    for (let x = rX0; x < rX1; x++) {
+      const xm = Math.max(rX0, x - 2), xp = Math.min(rX1 - 1, x + 2);
+      const p = y * w + x;
+      const gx = Math.abs(lumBuf[y * w + xp] - lumBuf[y * w + xm]);
+      const gy = Math.abs(lumBuf[yp * w + x] - lumBuf[ym * w + x]);
+      const grad = gx + gy;
+      gradBuf[p] = grad;
+      if (!isLeaf[p]) {
+        const i = p * 4, r = imgData[i], g = imgData[i+1], b = imgData[i+2];
+        const lum = lumBuf[p], sat = satBuf[p];
+        const isBlueSky = (b - r > 12) && b > 90 && (g - r < 18) && (grad < 24);
+        const isWhiteSkyCand = (lum > 218) && (sat < 24) && (b >= r - 4) && (grad < 16);
+        if (isBlueSky || isWhiteSkyCand) skyCand[p] = 1;
+      }
+    }
+  }
+
+  // Pass 3c: Connected sky flood-fill from top & upper-side borders so textured grey/white bark stays intact
+  const skyQueue = new Int32Array(rct.w * rct.h);
+  let qHead = 0, qTail = 0;
+  for (let x = rX0; x < rX1; x++) {
+    const pTop = rY0 * w + x;
+    if (skyCand[pTop] && !isSky[pTop]) { isSky[pTop] = 1; skyQueue[qTail++] = pTop; }
+  }
+  const sideMaxY = Math.min(rY1, rY0 + Math.round(rct.h * 0.45));
+  for (let y = rY0 + 1; y < sideMaxY; y++) {
+    const pL = y * w + rX0, pR = y * w + (rX1 - 1);
+    if (skyCand[pL] && !isSky[pL]) { isSky[pL] = 1; skyQueue[qTail++] = pL; }
+    if (skyCand[pR] && !isSky[pR]) { isSky[pR] = 1; skyQueue[qTail++] = pR; }
+  }
+  while (qHead < qTail) {
+    const p = skyQueue[qHead++];
+    const x = p % w, y = (p / w) | 0;
+    if (x > rX0) { const np = p - 1; if (skyCand[np] && !isSky[np]) { isSky[np] = 1; skyQueue[qTail++] = np; } }
+    if (x + 1 < rX1) { const np = p + 1; if (skyCand[np] && !isSky[np]) { isSky[np] = 1; skyQueue[qTail++] = np; } }
+    if (y > rY0) { const np = p - w; if (skyCand[np] && !isSky[np]) { isSky[np] = 1; skyQueue[qTail++] = np; } }
+    if (y + 1 < rY1) { const np = p + w; if (skyCand[np] && !isSky[np]) { isSky[np] = 1; skyQueue[qTail++] = np; } }
+  }
+
+  // Pass 3d: Finalize wood vs leaf vs sky/dark pixels (also treat pure flat blown-out sky pockets as sky)
+  let woodCnt = 0, leafCnt = 0, totalPx = 0;
+  for (let y = rY0; y < rY1; y++) {
+    for (let x = rX0; x < rX1; x++) {
+      const p = y * w + x, i = p * 4;
+      const lum = lumBuf[p], sat = satBuf[p], grad = gradBuf[p];
+      const isFlatBlownSky = (lum > 240) && (sat < 12) && (grad < 7) && (imgData[i+2] >= imgData[i] - 2);
+      const isDark = darkBg ? (lum < 22) : (lum < 28);
       totalPx++;
-      if (isGreen) {
+      if (isLeaf[p]) {
         leafCnt++;
         maskImg.data[i] = 48; maskImg.data[i+1] = 209; maskImg.data[i+2] = 88; maskImg.data[i+3] = 85;
-      } else if (!isBlueSky && !isWhiteSky && !isDark) {
+      } else if (!isSky[p] && !isFlatBlownSky && !isDark) {
         isWood[p] = 1; woodCnt++;
         maskImg.data[i] = 255; maskImg.data[i+1] = 149; maskImg.data[i+2] = 0; maskImg.data[i+3] = 115;
       }
@@ -1406,15 +1473,12 @@ function autoDetectAll() {
   // Adaptive shadow-bark recovery when dense forest shade suppresses wood pixels
   if (state.woodPct < 2.5 && !darkBg) {
     woodCnt = 0;
-    for (let y = rct.y; y < rct.y + rct.h; y++) {
-      for (let x = rct.x; x < rct.x + rct.w; x++) {
-        const p = y * w + x, i = p * 4, r = imgData[i], g = imgData[i+1], b = imgData[i+2];
-        const lum = lumBuf[p], sat = Math.max(r, g, b) - Math.min(r, g, b);
-        const exg = 2*g - r - b, nexg = exg / (r + g + b + 18);
-        const isGreen = (exg > 16) || (nexg > 0.055 && g > r + 2 && g > b + 2);
-        const isBlueSky = (b - r > 14) && b > 95;
-        const isWhiteSky = (lum > 232) && (sat < 22) && (b >= r - 2);
-        if (!isGreen && !isBlueSky && !isWhiteSky && lum >= 16) {
+    for (let y = rY0; y < rY1; y++) {
+      for (let x = rX0; x < rX1; x++) {
+        const p = y * w + x, i = p * 4;
+        const lum = lumBuf[p], sat = satBuf[p], grad = gradBuf[p];
+        const isFlatBlownSky = (lum > 240) && (sat < 12) && (grad < 7) && (imgData[i+2] >= imgData[i] - 2);
+        if (!isLeaf[p] && !isSky[p] && !isFlatBlownSky && lum >= 15) {
           isWood[p] = 1; woodCnt++;
           maskImg.data[i] = 255; maskImg.data[i+1] = 149; maskImg.data[i+2] = 0; maskImg.data[i+3] = 115;
         }
@@ -1497,9 +1561,17 @@ function autoDetectAll() {
         let j = i; while (j < rct.x + rct.w && bandRow[j]) j++;
         const len = j - i;
         if (len >= 18 && len < rct.w * 0.86) {
-          let ls = 0, ws = 0;
-          for (let k = i; k < j; k++) { ls += lumBuf[ry*w + k]; ws += warmBuf[ry*w + k]; }
-          runs.push({ y: ry, xL: i, xR: j, mid: (i + j) / 2, width: len, lum: ls/len, warm: ws/len });
+          let ls = 0, ws = 0, ss = 0, leafHits = 0, leafTot = 0;
+          const yUp = Math.max(rY0, ry - 5), yDn = Math.min(rY1 - 1, ry + 5);
+          for (let k = i; k < j; k++) {
+            const p = ry * w + k;
+            ls += lumBuf[p]; ws += warmBuf[p]; ss += satBuf[p];
+            if ((k - i) % 3 === 0) { leafHits += isLeaf[yUp * w + k] + isLeaf[yDn * w + k]; leafTot += 2; }
+          }
+          const leafRatio = leafHits / Math.max(1, leafTot);
+          if (!(len < 26 && leafRatio > 0.55)) {
+            runs.push({ y: ry, xL: i, xR: j, mid: (i + j) / 2, width: len, lum: ls/len, warm: ws/len, sat: ss/len });
+          }
         }
         i = j;
       } else i++;
@@ -1542,12 +1614,14 @@ function autoDetectAll() {
             const medW = median(chain.map(r => r.width));
             const medLum = median(chain.map(r => r.lum));
             const medWarm = median(chain.map(r => r.warm));
+            const medSat = median(chain.map(r => r.sat ?? 30));
             const spanY = chain[chain.length - 1].y - chain[0].y;
             const botAnchor = (chain[chain.length - 1].y - rct.y) / Math.max(1, rct.h);
             const meanMid = chain.reduce((a, r) => a + r.mid, 0) / chain.length;
             const centerScore = 1 - Math.min(1, Math.abs(meanMid - (rct.x + rct.w/2)) / Math.max(1, rct.w/2));
+            const barkColorBonus = Math.min(14, Math.max(0, medWarm) * 0.65) + (medSat < 32 && medLum >= 50 && medLum <= 240 ? 10 : 0);
             const score = chain.length * 14 + (spanY / 10) + botAnchor * 45 + centerScore * 10
-              + Math.min(20, medW * 0.08) + Math.min(16, Math.max(0, medWarm) * 0.8) + Math.min(10, medLum * 0.05) - res * 0.45;
+              + Math.min(20, medW * 0.08) + barkColorBonus + Math.min(10, medLum * 0.05) - res * 0.45;
             allChains.push({ score, rows: chain, meanMid, medW });
           }
         }
@@ -1665,12 +1739,26 @@ function autoDetectAll() {
         trunkCnt++;
         maskImg.data[i] = 255; maskImg.data[i+1] = 149; maskImg.data[i+2] = 0; maskImg.data[i+3] = 120;
       } else {
-        branchCnt++;
-        maskImg.data[i] = 255; maskImg.data[i+1] = 214; maskImg.data[i+2] = 10; maskImg.data[i+3] = 110;
+        // Suppress tiny isolated wood/shadow specks inside dense foliage into leafCnt
+        const ym4 = Math.max(rY0, y - 4), yp4 = Math.min(rY1 - 1, y + 4);
+        const xm4 = Math.max(rX0, x - 4), xp4 = Math.min(rX1 - 1, x + 4);
+        const leafNbrs = isLeaf[ym4*w + xm4] + isLeaf[ym4*w + x] + isLeaf[ym4*w + xp4]
+          + isLeaf[y*w + xm4] + isLeaf[y*w + xp4]
+          + isLeaf[yp4*w + xm4] + isLeaf[yp4*w + x] + isLeaf[yp4*w + xp4];
+        if (leafNbrs >= 5) {
+          isWood[p] = 0; isLeaf[p] = 1; leafCnt++; woodCnt = Math.max(0, woodCnt - 1);
+          maskImg.data[i] = 48; maskImg.data[i+1] = 209; maskImg.data[i+2] = 88; maskImg.data[i+3] = 85;
+        } else {
+          branchCnt++;
+          maskImg.data[i] = 255; maskImg.data[i+1] = 214; maskImg.data[i+2] = 10; maskImg.data[i+3] = 110;
+        }
       }
     }
   }
   maskCtx.putImageData(maskImg, 0, 0);
+  state.woodPct = (woodCnt / Math.max(1, totalPx)) * 100;
+  state.leafPct = (leafCnt / Math.max(1, totalPx)) * 100;
+  state.bgPct = Math.max(0, 100 - state.woodPct - state.leafPct);
   state.trunkPct = (trunkCnt / Math.max(1, totalPx)) * 100;
   state.rootPct = (rootCnt / Math.max(1, totalPx)) * 100;
   state.branchPct = (branchCnt / Math.max(1, totalPx)) * 100;
