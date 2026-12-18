@@ -73,6 +73,7 @@
     border-radius: 16px;
     border: 1px solid var(--hairline);
     padding: 10px 10px;
+    min-width: 0;
     transition: background 0.16s ease;
   }
   .liquid-glass {
@@ -152,7 +153,7 @@
   .sheet-backdrop { position: fixed; inset: 0; background: rgba(0,0,0,0.38); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); display: none; align-items: flex-end; justify-content: center; z-index: 60; padding: 14px; }
   .sheet-backdrop.open { display: flex; }
   @media (min-width: 768px) { .sheet-backdrop { align-items: center; } }
-  canvas.interactive { touch-action: none; cursor: crosshair; max-width: 100%; max-height: min(68dvh, 620px); width: auto; height: auto; margin: 0 auto; display: block; border-radius: 18px; object-fit: contain; }
+  canvas.interactive { touch-action: none; cursor: crosshair; max-width: 100%; max-height: min(58dvh, 560px); width: auto; height: auto; margin: 0 auto; display: block; border-radius: 18px; object-fit: contain; }
   .toast { position: fixed; left: 50%; transform: translateX(-50%) translateY(20px); bottom: 24px; opacity: 0; pointer-events: none; z-index: 80; transition: all 0.24s cubic-bezier(0.22,1,0.36,1); max-width: 92vw; text-align: center; }
   .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
   .formula-box { padding: 14px 16px; background: var(--well); border: 1px solid var(--hairline); border-radius: 18px; }
@@ -254,10 +255,10 @@
 <main class="max-w-5xl mx-auto px-3 sm:px-6 pt-2 space-y-5">
 
   <!-- WORKSPACE UTAMA TERPADU: DATA ANGKA DI ATAS -> FOTO -> SIMPAN LOG SETELAHNYA -->
-  <section class="card overflow-hidden">
+  <section class="card">
 
     <!-- 1. BARIS DATA PERKIRAAN (LANGSUNG DI ATAS FOTO) -->
-    <div id="resultFocusCard" class="p-5 sm:p-6 border-b space-y-4" style="border-color: var(--hairline);">
+    <div id="resultFocusCard" class="p-4 sm:p-6 border-b space-y-3.5" style="border-color: var(--hairline);">
       <div class="flex flex-wrap items-center justify-between gap-2">
         <div class="flex items-center gap-2 min-w-0">
           <span id="guidanceDot" class="w-2.5 h-2.5 rounded-full shrink-0" style="background: var(--green-fill);"></span>
@@ -311,9 +312,9 @@
     <div class="p-5 sm:p-6 space-y-4">
       <div class="flex flex-wrap items-center justify-between gap-2.5">
         <div class="flex flex-wrap items-center gap-2">
-          <label class="btn-primary px-4 py-2 text-xs flex items-center gap-1.5 cursor-pointer">
+          <label for="dbhFileInput" class="btn-primary px-4 py-2 text-xs flex items-center gap-1.5 cursor-pointer">
             Upload Foto
-            <input id="dbhFileInput" type="file" accept="image/*" capture="environment" class="hidden">
+            <input id="dbhFileInput" type="file" accept="image/*" class="sr-only">
           </label>
           <button id="liveCamBtn" type="button" class="btn-secondary px-3.5 py-2 text-xs">Kamera + Gyro</button>
           <button id="dbhSampleBtn" type="button" class="btn-secondary px-3.5 py-2 text-xs">Simulasi Pohon</button>
@@ -321,9 +322,9 @@
         <span class="text-[11.5px]" style="color: var(--muted);">Geser titik biru/oranye pada foto untuk penyesuaian halus</span>
       </div>
 
-      <div class="relative rounded-[20px] overflow-hidden border flex items-center justify-center" style="border-color: var(--hairline); background: #141815;">
+      <div class="relative rounded-[20px] p-1.5 border flex items-center justify-center min-h-[220px]" style="border-color: var(--hairline); background: #141815;">
         <canvas id="dbhCanvas" width="900" height="600" class="interactive"></canvas>
-        <video id="liveVideo" class="hidden w-full max-h-[60dvh] object-contain" playsinline muted></video>
+        <video id="liveVideo" class="hidden max-w-full max-h-[58dvh] w-auto h-auto mx-auto rounded-[18px] object-contain" playsinline autoplay muted></video>
       </div>
 
       <div id="liveCamBar" class="hidden flex flex-wrap items-center justify-between gap-2 well px-4 py-3">
@@ -1578,9 +1579,45 @@ document.getElementById('gyroBtn').addEventListener('click', async () => {
 });
 
 document.getElementById('dbhFileInput').addEventListener('change', e => {
-  const f=e.target.files[0]; if(!f)return;
-  const br=new FileReader(); br.onload=ev=>{ const ex=parseExif(ev.target.result); if(ex){ if(ex.make||ex.model) state.device.name=[ex.make,ex.model].filter(Boolean).join(' '); if(ex.focalLength35mm) state.device.f35=ex.focalLength35mm; if(ex.focalLength) state.device.fPhysical=ex.focalLength; state.device.source='EXIF Foto'; updateDeviceUI(); } }; br.readAsArrayBuffer(f);
-  const ir=new FileReader(); ir.onload=ev=>{ const img=new Image(); img.onload=()=>{ state.userUploadedDbh=true; state.nativeW=img.naturalWidth; state.nativeH=img.naturalHeight; syncCanvasAspectRatio(img.naturalWidth, img.naturalHeight, 'Foto'); dbhBgBuffer.getContext('2d').drawImage(img,0,0,dbhBgBuffer.width,dbhBgBuffer.height); updateDeviceUI(); autoDetectAll(); }; img.src=ev.target.result; }; ir.readAsDataURL(f); e.target.value='';
+  const f = e.target.files && e.target.files[0];
+  if (!f) return;
+  const br = new FileReader();
+  br.onload = ev => {
+    try {
+      const ex = parseExif(ev.target.result);
+      if (ex) {
+        if (ex.make || ex.model) state.device.name = [ex.make, ex.model].filter(Boolean).join(' ');
+        if (ex.focalLength35mm) state.device.f35 = ex.focalLength35mm;
+        if (ex.focalLength) state.device.fPhysical = ex.focalLength;
+        state.device.source = 'EXIF Foto';
+        updateDeviceUI();
+      }
+    } catch (_) {}
+  };
+  br.readAsArrayBuffer(f);
+
+  const objUrl = URL.createObjectURL(f);
+  const img = new Image();
+  img.onload = () => {
+    stopLive();
+    state.userUploadedDbh = true;
+    state.nativeW = img.naturalWidth || 900;
+    state.nativeH = img.naturalHeight || 600;
+    syncCanvasAspectRatio(state.nativeW, state.nativeH, 'Foto');
+    const bgCtx = dbhBgBuffer.getContext('2d');
+    bgCtx.clearRect(0, 0, dbhBgBuffer.width, dbhBgBuffer.height);
+    bgCtx.drawImage(img, 0, 0, dbhBgBuffer.width, dbhBgBuffer.height);
+    URL.revokeObjectURL(objUrl);
+    updateDeviceUI();
+    try { autoDetectAll(); } catch (_) { renderAll(); }
+    showToast(`Foto dimuat (${state.nativeW}×${state.nativeH} px).`);
+  };
+  img.onerror = () => {
+    URL.revokeObjectURL(objUrl);
+    showToast('Format foto tidak didukung browser ini (gunakan JPG/PNG/WebP).');
+  };
+  img.src = objUrl;
+  e.target.value = '';
 });
 document.getElementById('canopyFileInput').addEventListener('change', e => {
   const f=e.target.files[0]; if(!f)return;
@@ -1902,7 +1939,7 @@ document.getElementById('downloadReportHtmlBtn').addEventListener('click', () =>
 });
 
 function syncCanvasAspectRatio(srcW, srcH, modeLabel = 'Perangkat') {
-  const ratio = Math.max(0.56, Math.min(1.78, (srcW || 900) / Math.max(1, srcH || 600)));
+  const ratio = Math.max(0.42, Math.min(2.2, (srcW || 900) / Math.max(1, srcH || 600)));
   let tw, th;
   if (ratio >= 1) { tw = 900; th = Math.round(900 / ratio); }
   else { th = 900; tw = Math.round(900 * ratio); }

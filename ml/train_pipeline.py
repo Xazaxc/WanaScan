@@ -17,6 +17,7 @@ Berjalan mandiri di lokal maupun GitHub Actions (tanpa Google Colab / TF.js):
 import argparse
 import hashlib
 import json
+import os
 import time
 import urllib.error
 import urllib.parse
@@ -129,6 +130,65 @@ def _search_wikimedia(query: str, limit: int = 12) -> list[str]:
     return urls
 
 
+def _search_inaturalist(query: str, limit: int = 12) -> list[str]:
+    """Query iNaturalist observations API for real field tree/forest photos."""
+    url = (
+        "https://api.inaturalist.org/v1/observations?"
+        + urllib.parse.urlencode({"q": query, "photos": "true", "per_page": str(limit), "order_by": "votes"})
+    )
+    data = json.loads(_http_get_with_retry(url, timeout=15).decode("utf-8"))
+    urls = []
+    for obs in data.get("results", []):
+        for ph in obs.get("photos", [])[:1]:
+            u = ph.get("url", "")
+            if u:
+                urls.append(u.replace("square.", "medium."))
+    return urls
+
+
+def _search_openverse(query: str, limit: int = 12) -> list[str]:
+    """Query Openverse open-licensed image index."""
+    url = (
+        "https://api.openverse.org/v1/images/?"
+        + urllib.parse.urlencode({"q": query, "page_size": str(limit)})
+    )
+    data = json.loads(_http_get_with_retry(url, timeout=15).decode("utf-8"))
+    return [r["url"] for r in data.get("results", []) if r.get("url")]
+
+
+def _search_google_cse(query: str, limit: int = 10) -> list[str]:
+    """Optional Google Programmable Search API when GOOGLE_CSE_API_KEY & GOOGLE_CSE_CX are set."""
+    api_key = os.environ.get("GOOGLE_CSE_API_KEY", "").strip()
+    cx = os.environ.get("GOOGLE_CSE_CX", "").strip()
+    if not api_key or not cx:
+        return []
+    url = (
+        "https://www.googleapis.com/customsearch/v1?"
+        + urllib.parse.urlencode({
+            "q": query,
+            "cx": cx,
+            "key": api_key,
+            "searchType": "image",
+            "num": str(min(10, limit)),
+            "safe": "active",
+        })
+    )
+    data = json.loads(_http_get_with_retry(url, timeout=15).decode("utf-8"))
+    return [item["link"] for item in data.get("items", []) if item.get("link")]
+
+
+def _search_all_sources(query: str, limit: int = 12) -> list[str]:
+    """Gather candidate image URLs from Wikimedia, iNaturalist, Openverse, and optional Google CSE."""
+    urls = []
+    for fn in (_search_inaturalist, _search_openverse, _search_wikimedia, _search_google_cse):
+        try:
+            urls.extend(fn(query, limit=limit))
+        except Exception as exc:
+            print(f"[WARN] {fn.__name__} ({query}): {exc}")
+    # Deduplicate URLs preserving order
+    return list(dict.fromkeys(urls))
+
+
 def fetch_wikimedia_images(
     per_class: int = 6,
     golden_per_class: int = 2,
@@ -166,12 +226,8 @@ def fetch_wikimedia_images(
         for query in CLASS_QUERIES[cls]:
             if added_cls >= target_add:
                 break
-            time.sleep(0.8)
-            try:
-                urls = _search_wikimedia(query, limit=15)
-            except Exception as exc:
-                print(f"[WARN] Search gagal ({cls} / {query}): {exc}")
-                continue
+            time.sleep(0.5)
+            urls = _search_all_sources(query, limit=12)
 
             for img_url in urls:
                 if added_cls >= target_add:
