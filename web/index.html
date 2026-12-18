@@ -518,7 +518,7 @@
               <span id="canvasAspectLabel" class="num text-[11px] px-2.5 py-0.5 rounded-full" style="background: var(--surface); color: var(--muted);">Rasio: Adaptif</span>
             </div>
             <div id="segStatsBar" class="text-[11px] num" style="color: var(--ink-2);">
-              Batang <strong id="statWoodPct" style="color: var(--orange);">0%</strong> · Akar <strong id="statRootPct" style="color: #A2845E;">0%</strong> · Cabang <strong id="statBranchPct" style="color: #D49B00;">0%</strong> · Daun <strong id="statLeafPct" style="color: var(--green);">0%</strong> · Latar <strong id="statBgPct">0%</strong> · <span id="statBgType">Langit &amp; Hutan</span>
+              Batang <strong id="statWoodPct" style="color: var(--orange);">0%</strong> · Akar <strong id="statRootPct" style="color: #A2845E;">0%</strong> · Cabang <strong id="statBranchPct" style="color: #D49B00;">0%</strong> · Tajuk/Daun <strong id="statLeafPct" style="color: var(--green);">0%</strong> · Rumput <strong id="statGrassPct" style="color: #0EA5E9;">0%</strong> · Awan/Langit <strong id="statBgPct">0%</strong> · <span id="statBgType">Langit &amp; Hutan</span>
             </div>
             <div id="vpMetrics" class="text-[11px] num" style="color: var(--muted);">mL=0.00 · mR=0.00 · c=0.00 · VP: —</div>
             <div id="autoLensDetails" class="text-[11px] num" style="color: var(--muted);"></div>
@@ -1451,26 +1451,28 @@ function autoDetectAll() {
     }
   }
 
-  // Pass 3c: Connected sky flood-fill from top & upper-side borders so textured grey/white bark stays intact
+  // Pass 3c: Connected sky & cloud flood-fill from top & upper-side borders so textured grey/white bark stays intact
   const skyQueue = new Int32Array(rct.w * rct.h);
+  const cloudMaxY = rY0 + Math.round(rct.h * 0.62);
+  const isCloudLike = (np, ny) => ny < cloudMaxY && !isLeaf[np] && lumBuf[np] > 180 && satBuf[np] < 28 && gradBuf[np] < 26;
   let qHead = 0, qTail = 0;
   for (let x = rX0; x < rX1; x++) {
     const pTop = rY0 * w + x;
-    if (skyCand[pTop] && !isSky[pTop]) { isSky[pTop] = 1; skyQueue[qTail++] = pTop; }
+    if ((skyCand[pTop] || isCloudLike(pTop, rY0)) && !isSky[pTop]) { isSky[pTop] = 1; skyQueue[qTail++] = pTop; }
   }
   const sideMaxY = Math.min(rY1, rY0 + Math.round(rct.h * 0.45));
   for (let y = rY0 + 1; y < sideMaxY; y++) {
     const pL = y * w + rX0, pR = y * w + (rX1 - 1);
-    if (skyCand[pL] && !isSky[pL]) { isSky[pL] = 1; skyQueue[qTail++] = pL; }
-    if (skyCand[pR] && !isSky[pR]) { isSky[pR] = 1; skyQueue[qTail++] = pR; }
+    if ((skyCand[pL] || isCloudLike(pL, y)) && !isSky[pL]) { isSky[pL] = 1; skyQueue[qTail++] = pL; }
+    if ((skyCand[pR] || isCloudLike(pR, y)) && !isSky[pR]) { isSky[pR] = 1; skyQueue[qTail++] = pR; }
   }
   while (qHead < qTail) {
     const p = skyQueue[qHead++];
     const x = p % w, y = (p / w) | 0;
-    if (x > rX0) { const np = p - 1; if (skyCand[np] && !isSky[np]) { isSky[np] = 1; skyQueue[qTail++] = np; } }
-    if (x + 1 < rX1) { const np = p + 1; if (skyCand[np] && !isSky[np]) { isSky[np] = 1; skyQueue[qTail++] = np; } }
-    if (y > rY0) { const np = p - w; if (skyCand[np] && !isSky[np]) { isSky[np] = 1; skyQueue[qTail++] = np; } }
-    if (y + 1 < rY1) { const np = p + w; if (skyCand[np] && !isSky[np]) { isSky[np] = 1; skyQueue[qTail++] = np; } }
+    if (x > rX0) { const np = p - 1; if (!isSky[np] && (skyCand[np] || isCloudLike(np, y))) { isSky[np] = 1; skyQueue[qTail++] = np; } }
+    if (x + 1 < rX1) { const np = p + 1; if (!isSky[np] && (skyCand[np] || isCloudLike(np, y))) { isSky[np] = 1; skyQueue[qTail++] = np; } }
+    if (y > rY0) { const np = p - w; if (!isSky[np] && (skyCand[np] || isCloudLike(np, y - 1))) { isSky[np] = 1; skyQueue[qTail++] = np; } }
+    if (y + 1 < rY1) { const np = p + w; if (!isSky[np] && (skyCand[np] || isCloudLike(np, y + 1))) { isSky[np] = 1; skyQueue[qTail++] = np; } }
   }
 
   // Pass 3d: Finalize wood vs leaf vs sky/dark pixels (also treat pure flat blown-out sky pockets as sky)
@@ -1833,10 +1835,12 @@ function autoDetectAll() {
     applySelectedTree(distinct[0], w, h);
   }
 
-  // 4c. Part-by-part foreground segmentation (Main Trunk, Roots/Base, Branches/Twigs, Foliage)
-  let trunkCnt = 0, rootCnt = 0, branchCnt = 0;
+  // 4c. Part-by-part foreground segmentation (Main Trunk, Roots/Base, Branches/Twigs, Canopy Foliage, Ground Grass, Sky/Clouds)
+  let trunkCnt = 0, rootCnt = 0, branchCnt = 0, grassCnt = 0;
   const activeTree = distinct[0];
   const rootZoneY = activeTree ? Math.max(rct.y + rct.h * 0.72, activeTree.rows[activeTree.rows.length - 1].y - rct.h * 0.12) : rct.y + rct.h * 0.78;
+  const grassZoneY = Math.max(rootZoneY, rct.y + rct.h * 0.68);
+  const canHaveGroundGrass = (topCls !== 'canopy_upward' && topCls !== 'branches_foliage' && topCls !== 'aerial_top_down');
   for (let y = rct.y; y < rct.y + rct.h; y++) {
     let txMid = null, txHalf = 0;
     if (activeTree && state.leftEdgeFit && state.rightEdgeFit) {
@@ -1847,8 +1851,15 @@ function autoDetectAll() {
     }
     for (let x = rct.x; x < rct.x + rct.w; x++) {
       const p = y * w + x;
-      if (!isWood[p]) continue;
       const i = p * 4;
+      if (isLeaf[p]) {
+        if (canHaveGroundGrass && y >= grassZoneY) {
+          isLeaf[p] = 0; leafCnt = Math.max(0, leafCnt - 1); grassCnt++;
+          maskImg.data[i] = 14; maskImg.data[i+1] = 165; maskImg.data[i+2] = 233; maskImg.data[i+3] = 70;
+        }
+        continue;
+      }
+      if (!isWood[p]) continue;
       const inTrunkBand = txMid !== null && Math.abs(x - txMid) <= txHalf;
       if (y >= rootZoneY && txMid !== null && Math.abs(x - txMid) <= txHalf * 2.3) {
         rootCnt++;
@@ -1876,7 +1887,8 @@ function autoDetectAll() {
   maskCtx.putImageData(maskImg, 0, 0);
   state.woodPct = (woodCnt / Math.max(1, totalPx)) * 100;
   state.leafPct = (leafCnt / Math.max(1, totalPx)) * 100;
-  state.bgPct = Math.max(0, 100 - state.woodPct - state.leafPct);
+  state.grassPct = (grassCnt / Math.max(1, totalPx)) * 100;
+  state.bgPct = Math.max(0, 100 - state.woodPct - state.leafPct - state.grassPct);
   state.trunkPct = (trunkCnt / Math.max(1, totalPx)) * 100;
   state.rootPct = (rootCnt / Math.max(1, totalPx)) * 100;
   state.branchPct = (branchCnt / Math.max(1, totalPx)) * 100;
@@ -1932,6 +1944,7 @@ function autoDetectAll() {
   const rEl = document.getElementById('statRootPct'); if (rEl) rEl.textContent = `${state.rootPct.toFixed(1)}%`;
   const bEl = document.getElementById('statBranchPct'); if (bEl) bEl.textContent = `${state.branchPct.toFixed(1)}%`;
   document.getElementById('statLeafPct').textContent = `${state.leafPct.toFixed(1)}%`;
+  const gEl = document.getElementById('statGrassPct'); if (gEl) gEl.textContent = `${state.grassPct.toFixed(1)}%`;
   document.getElementById('statBgPct').textContent = `${state.bgPct.toFixed(1)}%`;
   document.getElementById('statBgType').textContent = darkBg ? 'Mode: Latar Gelap/Studio' : `Kandidat Pohon: ${distinct.length || 1}`;
   setGuidance(`Auto-deteksi · Target #1/${Math.max(1,distinct.length)} · ML: ${mlPreds[0].label} (${Math.round(mlPreds[0].prob*100)}%) · Tilt ${state.pose.rollDeg.toFixed(1)}°, pitch ${p.toFixed(1)}°.`, conf);
