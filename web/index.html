@@ -1,0 +1,1947 @@
+<!DOCTYPE html>
+<html lang="id" data-theme="light" data-glass="regular">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>WanaScan — Inventarisasi Hutan Digital</title>
+<script src="https://cdn.tailwindcss.com/3.4.17"></script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<style>
+  :root {
+    --font-display: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Inter", system-ui, sans-serif;
+    --font-text: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Inter", system-ui, sans-serif;
+    --font-mono: "SF Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    --bg: #F5F5F7; --surface: #FFFFFF; --well: #F2F2F7; --well-hover: #E8E8ED;
+    --hairline: rgba(60, 60, 67, 0.11); --ink: #1D1D1F; --ink-2: #424245; --muted: #6E6E73;
+    --blue: #0071E3; --blue-hover: #0077ED; --green: #1E6B31; --green-fill: #34C759; --orange: #B45309; --red: #D70015;
+    --glass-bg: rgba(255, 255, 255, 0.72); --glass-blur: 18px; --glass-sat: 185%;
+    --glass-border: rgba(255, 255, 255, 0.78);
+    --glass-shadow: 0 10px 32px rgba(0, 0, 0, 0.06), 0 1px 2px rgba(0, 0, 0, 0.04), inset 0 1px 0 rgba(255,255,255,0.92);
+    --card-shadow: 0 2px 12px rgba(0, 0, 0, 0.032), 0 0.5px 1.5px rgba(0, 0, 0, 0.04);
+  }
+  [data-theme="dark"] {
+    --bg: #000000; --surface: #1C1C1E; --well: #2C2C2E; --well-hover: #3A3A3C;
+    --hairline: rgba(255, 255, 255, 0.12); --ink: #F5F5F7; --ink-2: #D1D1D6; --muted: #8E8E93;
+    --blue: #0A84FF; --blue-hover: #409CFF; --green: #30D158; --green-fill: #30D158; --orange: #FF9F0A; --red: #FF453A;
+    --glass-bg: rgba(28, 28, 30, 0.70); --glass-border: rgba(255, 255, 255, 0.16);
+    --glass-shadow: 0 12px 36px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255,255,255,0.18);
+    --card-shadow: 0 2px 16px rgba(0, 0, 0, 0.35);
+  }
+  [data-glass="clear"] { --glass-bg: rgba(255,255,255,0.34); --glass-blur: 8px; --glass-sat: 190%; }
+  [data-theme="dark"][data-glass="clear"] { --glass-bg: rgba(44,44,46,0.28); }
+  [data-glass="tinted"] { --glass-bg: rgba(255,255,255,0.90); --glass-blur: 22px; --glass-sat: 165%; }
+  [data-theme="dark"][data-glass="tinted"] { --glass-bg: rgba(28,28,30,0.92); }
+  @media (prefers-reduced-transparency: reduce) {
+    .liquid-glass { backdrop-filter: none !important; -webkit-backdrop-filter: none !important; background: var(--surface) !important; }
+  }
+  @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { max-width: 100%; overflow-x: hidden; }
+  body {
+    margin: 0;
+    font-family: var(--font-text);
+    background: var(--bg);
+    color: var(--ink);
+    min-height: 100dvh;
+    padding-left: env(safe-area-inset-left);
+    padding-right: env(safe-area-inset-right);
+    padding-bottom: calc(48px + env(safe-area-inset-bottom));
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    font-feature-settings: "cv02", "cv03", "cv04", "cv11";
+  }
+  .mono { font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
+  .num { font-family: var(--font-display); font-variant-numeric: tabular-nums; }
+  .sf-display, h1, h2, h3 { font-family: var(--font-display); letter-spacing: -0.022em; }
+  .section-kicker { font-size: 11px; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; color: var(--muted); }
+  .field-label { display: block; font-size: 11.5px; font-weight: 500; color: var(--muted); margin-bottom: 5px; }
+
+  /* Concentric Rounded Surfaces (Apple HIG: R_outer = R_inner + padding) */
+  .card {
+    background: var(--surface);
+    border: 1px solid var(--hairline);
+    border-radius: 26px;
+    box-shadow: var(--card-shadow);
+  }
+  .well {
+    background: var(--well);
+    border-radius: 18px;
+    border: 1px solid var(--hairline);
+  }
+  .metric-tile {
+    background: var(--well);
+    border-radius: 16px;
+    border: 1px solid var(--hairline);
+    padding: 10px 10px;
+    transition: background 0.16s ease;
+  }
+  .liquid-glass {
+    background: var(--glass-bg);
+    backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-sat));
+    -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-sat));
+    border: 1px solid var(--glass-border);
+    box-shadow: var(--glass-shadow);
+  }
+  .hud-pill {
+    backdrop-filter: blur(12px) saturate(160%);
+    -webkit-backdrop-filter: blur(12px) saturate(160%);
+    border-radius: 9999px;
+    border: 1px solid rgba(255,255,255,0.18);
+    font-family: var(--font-text);
+    font-variant-numeric: tabular-nums;
+    font-weight: 500;
+  }
+  .btn-primary {
+    background: var(--blue);
+    color: #FFF;
+    border: none;
+    border-radius: 9999px;
+    font-family: var(--font-text);
+    font-weight: 600;
+    min-height: 38px;
+    cursor: pointer;
+    transition: background 0.15s ease, transform 0.14s cubic-bezier(0.22,1,0.36,1), box-shadow 0.15s ease;
+    box-shadow: 0 2px 8px rgba(0, 113, 227, 0.22);
+  }
+  .btn-primary:hover { background: var(--blue-hover); }
+  .btn-primary:active { transform: scale(0.97); }
+  .btn-secondary {
+    background: var(--well);
+    color: var(--ink);
+    border: 1px solid var(--hairline);
+    border-radius: 9999px;
+    font-family: var(--font-text);
+    font-weight: 500;
+    min-height: 36px;
+    cursor: pointer;
+    transition: background 0.15s ease, transform 0.14s cubic-bezier(0.22,1,0.36,1), border-color 0.15s ease;
+  }
+  .btn-secondary:hover { background: var(--well-hover); }
+  .btn-secondary:active { transform: scale(0.97); }
+  .btn-tile { border-radius: 15px !important; }
+  .btn-active-pill {
+    border-color: rgba(0, 113, 227, 0.45) !important;
+    color: var(--blue) !important;
+    background: rgba(0, 113, 227, 0.10) !important;
+    font-weight: 600;
+  }
+  input[type="number"], input[type="text"], select {
+    background: var(--surface);
+    color: var(--ink);
+    border: 1px solid var(--hairline);
+    border-radius: 14px;
+    padding: 8px 12px;
+    min-height: 38px;
+    font-family: var(--font-text);
+    font-size: 13px;
+    font-variant-numeric: tabular-nums;
+    outline: none;
+    transition: border-color 0.15s ease, box-shadow 0.15s ease;
+  }
+  input[type="number"]:focus, input[type="text"]:focus, select:focus {
+    border-color: var(--blue);
+    box-shadow: 0 0 0 3px rgba(0, 113, 227, 0.16);
+  }
+  input:focus-visible, select:focus-visible, button:focus-visible { outline: 3px solid rgba(0,113,227,0.35); outline-offset: 2px; }
+  .switch { position: relative; display: inline-block; width: 50px; height: 30px; flex-shrink: 0; }
+  .switch input { opacity: 0; width: 0; height: 0; }
+  .slider-track { position: absolute; cursor: pointer; inset: 0; background: rgba(120,120,128,0.28); border-radius: 999px; transition: background 0.2s ease; }
+  .slider-thumb { position: absolute; height: 24px; width: 24px; left: 3px; top: 3px; background: #FFF; border-radius: 999px; box-shadow: 0 2px 5px rgba(0,0,0,0.2); transition: transform 0.22s cubic-bezier(0.22,1,0.36,1); }
+  .switch input:checked + .slider-track { background: var(--green-fill); }
+  .switch input:checked + .slider-track .slider-thumb { transform: translateX(20px); }
+  .sheet-backdrop { position: fixed; inset: 0; background: rgba(0,0,0,0.38); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); display: none; align-items: flex-end; justify-content: center; z-index: 60; padding: 14px; }
+  .sheet-backdrop.open { display: flex; }
+  @media (min-width: 768px) { .sheet-backdrop { align-items: center; } }
+  canvas.interactive { touch-action: none; cursor: crosshair; max-width: 100%; max-height: min(68dvh, 620px); width: auto; height: auto; margin: 0 auto; display: block; border-radius: 18px; object-fit: contain; }
+  .toast { position: fixed; left: 50%; transform: translateX(-50%) translateY(20px); bottom: 24px; opacity: 0; pointer-events: none; z-index: 80; transition: all 0.24s cubic-bezier(0.22,1,0.36,1); max-width: 92vw; text-align: center; }
+  .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+  .formula-box { padding: 14px 16px; background: var(--well); border: 1px solid var(--hairline); border-radius: 18px; }
+  details.apple-disclosure summary { list-style: none; cursor: pointer; user-select: none; }
+  details.apple-disclosure summary::-webkit-details-marker { display: none; }
+  details.apple-disclosure .chev { transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1); }
+  details.apple-disclosure[open] .chev { transform: rotate(180deg); }
+
+  /* Booktabs table & understated micro-dot status inside WanaScan */
+  .booktabs-app { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+  .booktabs-app thead tr { border-top: 1.5px solid var(--ink); border-bottom: 1px solid var(--ink); }
+  .booktabs-app th { font-size: 10.5px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted); padding: 7px 6px; }
+  .booktabs-app tbody tr { border-bottom: 0.5px solid var(--hairline); transition: background 0.12s ease; }
+  .booktabs-app tbody tr:last-child { border-bottom: 1.5px solid var(--ink); }
+  .booktabs-app tbody tr:hover { background: rgba(120, 120, 128, 0.06); }
+  .booktabs-app td { padding: 8px 6px; vertical-align: middle; }
+  .status-dot-btn { display: inline-flex; align-items: center; gap: 5px; font-size: 11px; font-weight: 500; padding: 2px 6px; border-radius: 6px; background: transparent; border: none; cursor: pointer; font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Inter", system-ui, sans-serif; }
+  .status-dot-btn:hover { background: rgba(120, 120, 128, 0.10); }
+  .status-dot { width: 6px; height: 6px; border-radius: 999px; display: inline-block; flex-shrink: 0; }
+
+  /* Apple Editorial Report Paper (Always crisp light editorial page) */
+  .ed-paper {
+    background: #FFFFFF;
+    color: #1D1D1F;
+    font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Inter", system-ui, sans-serif;
+    font-size: 13px;
+    line-height: 1.55;
+    font-variant-numeric: tabular-nums;
+    -webkit-font-smoothing: antialiased;
+  }
+  .ed-kicker { font-size: 10px; font-weight: 600; letter-spacing: 0.14em; text-transform: uppercase; color: #6E6E73; }
+  .ed-title { font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Inter", system-ui, sans-serif; font-size: 24px; font-weight: 600; letter-spacing: -0.025em; line-height: 1.18; color: #1D1D1F; margin: 4px 0 0 0; }
+  .ed-subtitle { font-size: 12.5px; color: #424245; margin-top: 4px; }
+  .ed-masthead { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-end; gap: 12px; padding-bottom: 14px; border-bottom: 1.5px solid #1D1D1F; }
+  .ed-meta { text-align: right; font-size: 11px; color: #6E6E73; line-height: 1.5; }
+  .ed-meta strong { color: #1D1D1F; font-weight: 600; }
+  .ed-kpi-strip { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); border-bottom: 1px solid #D2D2D7; padding: 14px 0; margin-bottom: 18px; }
+  .ed-kpi-cell { padding: 0 12px; border-right: 1px solid #E8E8ED; }
+  .ed-kpi-cell:first-child { padding-left: 0; }
+  .ed-kpi-cell:last-child { border-right: none; padding-right: 0; }
+  .ed-kpi-label { font-size: 10px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.06em; color: #6E6E73; margin-bottom: 4px; }
+  .ed-kpi-val { font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Inter", system-ui, sans-serif; font-size: 20px; font-weight: 600; letter-spacing: -0.02em; color: #1D1D1F; line-height: 1.15; }
+  .ed-kpi-sub { font-size: 10.5px; color: #6E6E73; margin-top: 2px; }
+  .ed-sec-head { font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Inter", system-ui, sans-serif; font-size: 13px; font-weight: 600; letter-spacing: -0.01em; color: #1D1D1F; margin: 20px 0 8px 0; padding-bottom: 4px; border-bottom: 1px solid #E8E8ED; }
+  .ed-prose { font-size: 12.5px; color: #424245; line-height: 1.62; margin: 0 0 14px 0; }
+  .ed-table { width: 100%; border-collapse: collapse; margin: 10px 0 16px 0; font-size: 11.5px; }
+  .ed-table thead tr { border-top: 1.5px solid #1D1D1F; border-bottom: 1px solid #1D1D1F; }
+  .ed-table th { font-size: 10px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.05em; color: #6E6E73; padding: 7px 6px; text-align: left; }
+  .ed-table th.num, .ed-table td.num { text-align: right; }
+  .ed-table tbody tr { border-bottom: 0.5px solid #E8E8ED; }
+  .ed-table tbody tr:last-child { border-bottom: 1px solid #1D1D1F; }
+  .ed-table td { padding: 7px 6px; color: #1D1D1F; vertical-align: top; }
+  .ed-table tfoot td { padding: 8px 6px; font-weight: 600; border-bottom: 1.5px solid #1D1D1F; color: #1D1D1F; }
+  .ed-dot { display: inline-flex; align-items: center; gap: 5px; font-size: 11px; font-weight: 500; }
+  .ed-dot i { width: 6px; height: 6px; border-radius: 999px; display: inline-block; }
+  .ed-foot-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; margin-top: 16px; padding-top: 12px; border-top: 1px solid #E8E8ED; font-size: 11px; color: #6E6E73; }
+  .ed-colophon { margin-top: 18px; padding-top: 10px; border-top: 0.5px solid #E8E8ED; display: flex; justify-content: space-between; font-size: 10px; color: #86868B; }
+  @media (max-width: 640px) {
+    .ed-kpi-strip { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px 0; }
+    .ed-kpi-cell { border-right: none; padding: 4px 8px 4px 0; }
+    .ed-meta { text-align: left; }
+    .ed-foot-grid { grid-template-columns: 1fr; gap: 10px; }
+  }
+
+  /* Dedicated Print Container (Hidden on screen, exclusive on print) */
+  #printReportArea { display: none; }
+  @media print {
+    @page { size: A4 portrait; margin: 16mm 15mm; }
+    body { background: #FFFFFF !important; color: #1D1D1F !important; padding: 0 !important; margin: 0 !important; }
+    header, main, #settingsSheet, #reportSheet, #toast, .no-print { display: none !important; }
+    #printReportArea { display: block !important; }
+    .ed-table tr, .ed-foot-grid, .ed-kpi-strip { break-inside: avoid; page-break-inside: avoid; }
+  }
+</style>
+</head>
+<body>
+
+<header class="sticky top-0 z-40 px-3 sm:px-6 pt-3 pb-2">
+  <div class="max-w-5xl mx-auto liquid-glass rounded-[24px] sm:rounded-full px-4 sm:px-5 py-2.5 flex flex-wrap items-center justify-between gap-2.5">
+    <div class="flex items-center gap-2.5 shrink-0">
+      <div class="w-9 h-9 rounded-full flex items-center justify-center shrink-0" style="background: linear-gradient(145deg, #1E6B31, #34C759); box-shadow: inset 0 1px 1px rgba(255,255,255,0.45), 0 3px 10px rgba(52,199,89,0.26);">
+        <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M12 22v-7"></path><path d="M12 15l-4-4"></path><path d="M12 15l4-4"></path><path d="M12 2L5 12h14L12 2z"></path>
+        </svg>
+      </div>
+      <div>
+        <div class="sf-display text-[17px] font-bold leading-tight whitespace-nowrap" style="color: var(--ink);">WanaScan</div>
+        <div class="text-[11px] leading-tight whitespace-nowrap" style="color: var(--muted);">Inventarisasi Hutan</div>
+      </div>
+    </div>
+    <div class="flex items-center gap-2 shrink-0">
+      <span id="connStatusPill" class="hidden md:inline-flex items-center gap-1.5 text-[11px] font-medium px-3 py-1 rounded-full" style="background: rgba(52,199,89,0.13); color: var(--green);">● Auto-Sensor</span>
+      <button id="headerReportBtn" type="button" class="btn-secondary px-3.5 py-1.5 text-xs">Laporan PDF</button>
+      <button id="openSettingsBtn" type="button" class="btn-secondary px-3.5 py-1.5 text-xs">Pengaturan</button>
+    </div>
+  </div>
+</header>
+
+<main class="max-w-5xl mx-auto px-3 sm:px-6 pt-2 space-y-5">
+
+  <!-- WORKSPACE UTAMA TERPADU: DATA ANGKA DI ATAS -> FOTO -> SIMPAN LOG SETELAHNYA -->
+  <section class="card overflow-hidden">
+
+    <!-- 1. BARIS DATA PERKIRAAN (LANGSUNG DI ATAS FOTO) -->
+    <div id="resultFocusCard" class="p-5 sm:p-6 border-b space-y-4" style="border-color: var(--hairline);">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <div class="flex items-center gap-2 min-w-0">
+          <span id="guidanceDot" class="w-2.5 h-2.5 rounded-full shrink-0" style="background: var(--green-fill);"></span>
+          <span class="sf-display text-sm sm:text-base font-semibold" style="color: var(--ink);">Hasil Estimasi</span>
+          <span id="outHeightZone" class="text-[11px] font-semibold px-2.5 py-0.5 rounded-full shrink-0" style="background: rgba(52,199,89,0.12); color: var(--green);">Pas 1,3 m</span>
+        </div>
+        <div class="flex flex-wrap items-center gap-1.5">
+          <span id="confidenceBadge" class="num text-[11px] font-semibold px-2.5 py-1 rounded-full" style="background: rgba(52,199,89,0.13); color: var(--green);">Kepercayaan: --%</span>
+          <span id="badgeStemForm" class="num text-[11px] font-semibold px-2.5 py-1 rounded-full" style="background: rgba(180,83,9,0.12); color: var(--orange);">Batang: Silindris</span>
+          <span id="badgeCardStatus" class="num text-[11px] font-semibold px-2.5 py-1 rounded-full" style="background: rgba(30,107,49,0.12); color: var(--green);">Kartu Skala: Auto</span>
+        </div>
+      </div>
+
+      <!-- 4 ANGKA UTAMA (2x2 di HP, 4 kolom horizontal rapi di Tablet/Desktop) -->
+      <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5 sm:gap-3">
+        <div class="metric-tile text-left px-3.5 py-3">
+          <div class="text-[11px] font-medium" style="color: var(--muted);">DBH (1,3 m)</div>
+          <div class="flex items-baseline gap-1 mt-1 flex-wrap">
+            <span id="outDbh" class="num text-2xl sm:text-[28px] font-semibold tracking-tight leading-none">0.00</span>
+            <span class="text-xs font-medium" style="color: var(--muted);">cm</span>
+          </div>
+          <div class="text-[10.5px] num mt-1 flex flex-wrap items-center gap-x-2" style="color: var(--muted);">
+            <span id="outDbhErr" style="color: var(--orange); font-weight: 600;">±0.0</span>
+            <span>Koreksi <strong id="outCorrectionDelta" style="color: var(--green);">+0.00 cm</strong></span>
+          </div>
+        </div>
+
+        <div class="metric-tile text-left px-3.5 py-3">
+          <div class="text-[11px] font-medium" style="color: var(--muted);">Tinggi Pohon</div>
+          <div id="outEstHeight" class="num text-2xl sm:text-[28px] font-semibold tracking-tight leading-none mt-1" style="color: var(--blue);">0.0 m</div>
+          <div class="text-[10.5px] mt-1" style="color: var(--muted);">Estimasi allometrik</div>
+        </div>
+
+        <div class="metric-tile text-left px-3.5 py-3">
+          <div class="text-[11px] font-medium" style="color: var(--muted);">Stok Karbon (C)</div>
+          <div id="outCarbonNow" class="num text-2xl sm:text-[28px] font-semibold tracking-tight leading-none mt-1" style="color: var(--green);">0.0 kg</div>
+          <div class="text-[10.5px] mt-1" style="color: var(--muted);">Biomassa batang</div>
+        </div>
+
+        <div class="metric-tile text-left px-3.5 py-3">
+          <div class="text-[11px] font-medium" style="color: var(--muted);">Jarak Kamera</div>
+          <div id="outDistZ" class="num text-2xl sm:text-[28px] font-semibold tracking-tight leading-none mt-1">0.00 m</div>
+          <div class="text-[10.5px] mt-1" style="color: var(--muted);">Dari permukaan batang</div>
+        </div>
+      </div>
+
+      <div id="guidanceText" class="text-xs leading-relaxed" style="color: var(--muted);">Unggah foto batang pohon atau gunakan kamera untuk mulai mengukur.</div>
+    </div>
+
+    <!-- 2. AREA FOTO & KONTROL PEMINDAIAN -->
+    <div class="p-5 sm:p-6 space-y-4">
+      <div class="flex flex-wrap items-center justify-between gap-2.5">
+        <div class="flex flex-wrap items-center gap-2">
+          <label class="btn-primary px-4 py-2 text-xs flex items-center gap-1.5 cursor-pointer">
+            Upload Foto
+            <input id="dbhFileInput" type="file" accept="image/*" capture="environment" class="hidden">
+          </label>
+          <button id="liveCamBtn" type="button" class="btn-secondary px-3.5 py-2 text-xs">Kamera + Gyro</button>
+          <button id="dbhSampleBtn" type="button" class="btn-secondary px-3.5 py-2 text-xs">Simulasi Pohon</button>
+        </div>
+        <span class="text-[11.5px]" style="color: var(--muted);">Geser titik biru/oranye pada foto untuk penyesuaian halus</span>
+      </div>
+
+      <div class="relative rounded-[20px] overflow-hidden border flex items-center justify-center" style="border-color: var(--hairline); background: #141815;">
+        <canvas id="dbhCanvas" width="900" height="600" class="interactive"></canvas>
+        <video id="liveVideo" class="hidden w-full max-h-[60dvh] object-contain" playsinline muted></video>
+      </div>
+
+      <div id="liveCamBar" class="hidden flex flex-wrap items-center justify-between gap-2 well px-4 py-3">
+        <span class="text-xs font-medium">Kamera live aktif — arahkan ke batang pohon.</span>
+        <div class="flex gap-2">
+          <button id="captureFrameBtn" type="button" class="btn-primary px-4 py-1.5 text-xs">Ambil &amp; Hitung</button>
+          <button id="stopCamBtn" type="button" class="btn-secondary px-3.5 py-1.5 text-xs">Tutup</button>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
+        <button id="autoRunBtn" type="button" class="btn-secondary btn-tile px-3 py-2 text-xs font-medium">Auto-Deteksi Ulang</button>
+        <button id="toggleOverlayBtn" type="button" class="btn-secondary btn-tile btn-active-pill px-3 py-2 text-xs">Overlay: ON</button>
+        <button id="toggleWoodMaskBtn" type="button" class="btn-secondary btn-tile px-3 py-2 text-xs font-medium">Mask Kayu: OFF</button>
+        <button id="gyroBtn" type="button" class="btn-secondary btn-tile px-3 py-2 text-xs font-medium">Giroskop HP</button>
+      </div>
+    </div>
+
+    <!-- 3. SIMPAN KE LOG (SETELAH FOTO) -->
+    <div class="p-5 sm:p-6 border-t space-y-3.5" style="border-color: var(--hairline); background: var(--well);">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <h2 class="text-sm sm:text-base font-semibold">Simpan ke Log Inventarisasi</h2>
+        <span id="tagRoiBadge" class="text-[11px] font-semibold px-2.5 py-0.5 rounded-full" style="background: rgba(52,199,89,0.14); color: var(--green);">Tag Kode: Siap</span>
+      </div>
+      <div class="grid grid-cols-1 sm:grid-cols-12 gap-2.5 items-end">
+        <label class="block sm:col-span-3">
+          <span class="field-label">Kode Pohon</span>
+          <input id="treeCodeInput" type="text" placeholder="mis. JT-01" class="w-full font-medium" value="JT-01" title="Kode pohon (manual atau hasil OCR tag)">
+        </label>
+        <label class="block sm:col-span-4">
+          <span class="field-label">Jenis Pohon</span>
+          <input id="treeSpeciesInput" type="text" placeholder="mis. Jati / Mahoni" class="w-full" value="" title="Masukkan sendiri nama atau jenis pohon">
+        </label>
+        <label class="block sm:col-span-2">
+          <span class="field-label">Petak / Plot</span>
+          <input id="plotCodeInput" type="text" value="Petak 5" placeholder="Petak 5" class="w-full">
+        </label>
+        <div class="sm:col-span-3">
+          <button id="saveTreeBtn" type="button" class="btn-primary w-full py-2.5 text-sm">Simpan ke Log Plot</button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- LOG INVENTARISASI & SEBARAN DBH -->
+  <section class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+    <div class="lg:col-span-4 card p-5 space-y-3">
+      <div class="flex items-center justify-between gap-2">
+        <h2 class="text-base font-semibold">Sebaran DBH</h2>
+        <span id="kpiSummary" class="num text-xs font-semibold px-2.5 py-0.5 rounded-full" style="background: rgba(52,199,89,0.12); color: var(--green);">0 pohon</span>
+      </div>
+      <div class="relative h-44"><canvas id="dbhDistChart"></canvas></div>
+    </div>
+
+    <div class="lg:col-span-8 card p-5 space-y-3.5">
+      <div class="flex flex-wrap items-center justify-between gap-2.5">
+        <h2 class="text-base font-semibold">Log Inventarisasi</h2>
+        <div class="flex flex-wrap gap-2">
+          <button id="openReportBtn" type="button" class="btn-primary px-3.5 py-1.5 text-xs" style="min-height: 34px;">Laporan PDF</button>
+          <button id="exportCsvBtn" type="button" class="btn-secondary px-3.5 py-1.5 text-xs" style="min-height: 34px;">Ekspor CSV</button>
+          <button id="exportJsonBtn" type="button" class="btn-secondary px-3.5 py-1.5 text-xs" style="min-height: 34px;">Ekspor JSON</button>
+          <button id="clearLogBtn" type="button" class="btn-secondary px-3.5 py-1.5 text-xs" style="min-height: 34px; color: var(--red);">Hapus</button>
+        </div>
+      </div>
+      <div class="overflow-x-auto max-h-60">
+        <table class="booktabs-app text-xs text-left">
+          <thead>
+            <tr>
+              <th class="pr-2">Kode</th><th class="px-2">Jenis</th><th class="px-2">Tajuk</th>
+              <th class="px-2 text-right">DBH</th><th class="px-2 text-right">C (kg)</th>
+              <th class="px-2 text-center">Status</th><th class="pl-2 text-right">Aksi</th>
+            </tr>
+          </thead>
+          <tbody id="logTableBody" class="num"></tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <!-- PANEL LANJUTAN (TERLIPAT RAPI AGAR LAYAR UTAMA TETAP BERSIH) -->
+  <section class="space-y-3">
+
+    <!-- 1. ANALISIS TAJUK -->
+    <details class="apple-disclosure card p-5">
+      <summary class="flex items-center justify-between gap-3">
+        <div>
+          <h2 class="text-sm sm:text-base font-semibold">Analisis Tajuk &amp; Volume</h2>
+          <p class="text-xs mt-0.5" style="color: var(--muted);">Bentuk tajuk, tutupan kanopi, LAI, dan volume tajuk.</p>
+        </div>
+        <svg class="chev w-5 h-5 shrink-0" style="color: var(--muted);" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><path fill-rule="evenodd" d="M5.23 7.21a.75.75 0 011.06.02L10 11.168l3.71-3.938a.75.75 0 111.08 1.04l-4.25 4.5a.75.75 0 01-1.08 0l-4.25-4.5a.75.75 0 01.02-1.06z" clip-rule="evenodd"/></svg>
+      </summary>
+      <div class="pt-4 mt-4 border-t space-y-4" style="border-color: var(--hairline);">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <span class="text-xs" style="color: var(--muted);">Segmentasi Otsu &amp; geometri tajuk (<em>silindris, kerucut, bulat, paraboloid, payung</em>).</span>
+          <label class="btn-secondary px-4 py-1.5 text-xs cursor-pointer inline-flex items-center">
+            Upload Tajuk
+            <input id="canopyFileInput" type="file" accept="image/*" capture="environment" class="hidden">
+          </label>
+        </div>
+        <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5 items-stretch">
+          <canvas id="canopyRawCanvas" width="160" height="160" class="w-full h-auto rounded-[18px] border object-cover" style="border-color: var(--hairline);"></canvas>
+          <canvas id="canopyMaskCanvas" width="160" height="160" class="w-full h-auto rounded-[18px] border object-cover" style="border-color: var(--hairline);"></canvas>
+          <div class="well p-3 flex flex-col items-center justify-center">
+            <canvas id="crownShapeCanvas" width="110" height="110" class="w-20 h-20"></canvas>
+            <div id="crownShapeLabel" class="text-xs font-semibold mt-1.5 text-center">Paraboloid</div>
+          </div>
+          <div class="well p-3 flex flex-col justify-between text-center gap-1.5">
+            <div><span class="block text-[10.5px]" style="color: var(--muted);">Tutupan</span><strong id="outCanopyPct" class="num text-base font-semibold" style="color: var(--green);">0%</strong></div>
+            <div><span class="block text-[10.5px]" style="color: var(--muted);">Vol. Tajuk</span><strong id="outCrownVol" class="num text-sm font-semibold" style="color: var(--blue);">0 m³</strong></div>
+            <div><span class="block text-[10.5px]" style="color: var(--muted);">LAI Est.</span><strong id="outLai" class="num text-xs font-semibold">0.00</strong></div>
+          </div>
+        </div>
+        <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5 items-end">
+          <label class="block">
+            <span class="field-label">Bentuk Tajuk</span>
+            <select id="crownShapeSelect" class="w-full">
+              <option value="paraboloid">Paraboloid</option>
+              <option value="ellipsoid">Bulat / Ellipsoid</option>
+              <option value="cone">Kerucut (Cone)</option>
+              <option value="cylinder">Silindris / Kolumnar</option>
+              <option value="umbrella">Payung (Umbrella)</option>
+            </select>
+          </label>
+          <div class="metric-tile text-center"><span class="block text-[10.5px]" style="color: var(--muted);">Crown Ratio</span><strong id="outCR" class="num text-sm font-semibold">0.45</strong></div>
+          <div class="metric-tile text-center"><span class="block text-[10.5px]" style="color: var(--muted);">Slenderness</span><strong id="outSLI" class="num text-sm font-semibold">0.0</strong></div>
+          <div class="metric-tile text-center"><span class="block text-[10.5px]" style="color: var(--muted);">Luas Proyeksi</span><strong id="outCPA" class="num text-sm font-semibold">0.0 m²</strong></div>
+        </div>
+      </div>
+    </details>
+
+    <!-- 2. KALIBRASI, SENSOR 3D & DETAIL TEKNIS -->
+    <details class="apple-disclosure card p-5">
+      <summary class="flex items-center justify-between gap-3">
+        <div>
+          <h2 class="text-sm sm:text-base font-semibold">Kalibrasi, Sensor 3D &amp; Detail Teknis</h2>
+          <p class="text-xs mt-0.5" style="color: var(--muted);">Skala kartu, berat jenis kayu, tinggi kamera, kemiringan lahan, sudut ML, OCR, dan rumus.</p>
+        </div>
+        <svg class="chev w-5 h-5 shrink-0" style="color: var(--muted);" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><path fill-rule="evenodd" d="M5.23 7.21a.75.75 0 011.06.02L10 11.168l3.71-3.938a.75.75 0 111.08 1.04l-4.25 4.5a.75.75 0 01-1.08 0l-4.25-4.5a.75.75 0 01.02-1.06z" clip-rule="evenodd"/></svg>
+      </summary>
+      <div class="pt-4 mt-4 border-t space-y-5" style="border-color: var(--hairline);">
+
+        <!-- Parameter Kalibrasi -->
+        <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+          <label class="block"><span class="field-label">Skala Kartu (cm)</span><input id="markerSizeCm" type="number" min="2" max="50" step="0.1" value="8.56" class="w-full" title="Lebar kartu skala (cm)"></label>
+          <label class="block"><span class="field-label">Berat Jenis (ρ)</span><input id="woodDensityInput" type="number" min="0.15" max="1.30" step="0.01" value="0.60" class="w-full" title="Berat jenis kayu ρ (g/cm³)"></label>
+          <label class="block"><span class="field-label">Tinggi Kamera (m)</span><input id="camHeightInput" type="number" min="0.4" max="2.5" step="0.05" value="1.45" class="w-full"></label>
+          <label class="block"><span class="field-label">Kemiringan Lahan (°)</span><input id="groundSlopeInput" type="number" min="-35" max="35" step="1" value="0" class="w-full"></label>
+        </div>
+
+        <!-- Metrik Optik & Pose -->
+        <div class="grid grid-cols-2 sm:grid-cols-5 gap-2 text-center">
+          <div class="metric-tile"><span class="block text-[10px]" style="color: var(--muted);">Tinggi Ukur</span><strong id="outMeasH" class="num text-xs font-semibold mt-0.5 block">1.30 m</strong></div>
+          <div class="metric-tile"><span class="block text-[10px]" style="color: var(--muted);">Faktor Taper</span><strong id="outTaperFactor" class="num text-xs font-semibold mt-0.5 block">×1.00</strong></div>
+          <div class="metric-tile"><span class="block text-[10px]" style="color: var(--muted);">Pitch</span><strong id="outPitch" class="num text-xs font-semibold mt-0.5 block">0.0°</strong></div>
+          <div class="metric-tile"><span class="block text-[10px]" style="color: var(--muted);">Yaw</span><strong id="outYaw" class="num text-xs font-semibold mt-0.5 block">0.0°</strong></div>
+          <div class="metric-tile"><span class="block text-[10px]" style="color: var(--muted);">Roll</span><strong id="outRoll" class="num text-xs font-semibold mt-0.5 block">0.0°</strong></div>
+        </div>
+
+        <!-- Diagnostik Lensa, Segmentasi & Sudut ML -->
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-3.5">
+          <div class="well p-4 space-y-2 text-xs">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <span class="font-semibold">Lensa, Arah &amp; Segmentasi</span>
+              <span id="deviceSourceTag" class="text-[10.5px] font-semibold px-2.5 py-0.5 rounded-full" style="background: rgba(0,113,227,0.12); color: var(--blue);">UA-CH</span>
+            </div>
+            <div class="flex flex-wrap gap-1.5">
+              <span id="badgeViewDir" class="num text-[11px] font-medium px-2.5 py-0.5 rounded-full" style="background: rgba(0,113,227,0.10); color: var(--blue);">Arah: Depan</span>
+              <span id="badgeScale" class="num text-[11px] px-2.5 py-0.5 rounded-full" style="background: var(--surface); color: var(--muted);">Native: -</span>
+              <span id="canvasAspectLabel" class="num text-[11px] px-2.5 py-0.5 rounded-full" style="background: var(--surface); color: var(--muted);">Rasio: Adaptif</span>
+            </div>
+            <div id="segStatsBar" class="text-[11px] num" style="color: var(--ink-2);">
+              Kayu <strong id="statWoodPct" style="color: var(--orange);">0%</strong> · Daun <strong id="statLeafPct" style="color: var(--green);">0%</strong> · Latar <strong id="statBgPct">0%</strong> · <span id="statBgType">Langit &amp; Hutan</span>
+            </div>
+            <div id="vpMetrics" class="text-[11px] num" style="color: var(--muted);">mL=0.00 · mR=0.00 · c=0.00 · VP: —</div>
+            <div id="autoLensDetails" class="text-[11px] num" style="color: var(--muted);"></div>
+            <div id="tagRoiInfo" class="text-[11px]" style="color: var(--ink-2);">Arahkan foto ke label kode pohon untuk menandai ROI otomatis.</div>
+          </div>
+
+          <div class="well p-4 space-y-2 text-xs">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <span class="font-semibold">Klasifikasi Sudut ML</span>
+              <span id="mlArchBadge" class="mono text-[10.5px] font-semibold px-2 py-0.5 rounded-full" style="background: rgba(0,113,227,0.10); color: var(--blue);">42-Feat + TTA · Built-in</span>
+            </div>
+            <div id="mlAngleTopList" class="space-y-1.5 text-xs"></div>
+            <div id="mlAngleHint" class="text-[11px] leading-relaxed" style="color: var(--ink-2);"></div>
+            <div class="pt-2.5 mt-1 border-t space-y-1.5" style="border-color: var(--hairline);">
+              <div class="flex items-center justify-between gap-2">
+                <span class="text-[10px] font-semibold uppercase tracking-wide" style="color: var(--muted);">Feedback Lapangan (Opt-In)</span>
+                <span class="mono text-[9.5px]" style="color: var(--muted);">wanagama_field_photos/</span>
+              </div>
+              <select id="feedbackClassSelect" class="w-full text-xs" title="Pilih label sudut yang benar untuk paket latih">
+                <option value="trunk_bark">Batang / Kulit Dekat (DBH) — trunk_bark</option>
+                <option value="roots_base">Akar &amp; Pangkal — roots_base</option>
+                <option value="full_tree">Pohon Utuh (Depan/Samping) — full_tree</option>
+                <option value="forest_stand">Tegakan Hutan — forest_stand</option>
+                <option value="canopy_upward">Tajuk Dari Bawah — canopy_upward</option>
+                <option value="branches_foliage">Cabang &amp; Dedaunan — branches_foliage</option>
+                <option value="aerial_top_down">Dari Atas / Udara — aerial_top_down</option>
+              </select>
+              <button id="saveFeedbackBtn" type="button" class="btn-secondary w-full text-xs font-semibold">Koreksi Sudut &amp; Simpan ke Paket Latih</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Rumus & Kode OCR -->
+        <div class="space-y-2.5">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <span class="text-xs font-semibold">Rumus Perhitungan Aktif</span>
+            <div class="flex flex-wrap gap-2">
+              <button id="toggleOcrCodeBtn" type="button" class="btn-secondary px-3 py-1 text-xs" style="min-height: 30px;">Lihat Kode OCR Tag (Tesseract.js / ML Kit)</button>
+              <button id="copyCodeBtn" type="button" class="btn-secondary px-3 py-1 text-xs" style="min-height: 30px;">Salin Rumus/Kode</button>
+            </div>
+          </div>
+          <div id="ocrCodePanel" class="hidden space-y-2">
+            <pre id="ocrCodeBlock" class="mono text-[10.5px] p-3 rounded-[16px] overflow-x-auto" style="background: var(--well); border: 1px solid var(--hairline); color: var(--ink);">// OCR Kode Pohon (crop ROI -> adaptive threshold -> regex)
+async function readTreeCodeFromROI(canvas, roi) {
+  const c = document.createElement('canvas');
+  c.width = roi.w; c.height = roi.h;
+  const x = c.getContext('2d');
+  x.drawImage(canvas, roi.x, roi.y, roi.w, roi.h, 0, 0, roi.w, roi.h);
+  const d = x.getImageData(0, 0, roi.w, roi.h);
+  for (let i = 0; i &lt; d.data.length; i += 4) {
+    const g = 0.299*d.data[i] + 0.587*d.data[i+1] + 0.114*d.data[i+2];
+    const v = g &gt; 145 ? 255 : 0; // binarisasi adaptif
+    d.data[i] = d.data[i+1] = d.data[i+2] = v;
+  }
+  x.putImageData(d, 0, 0);
+  const { data: { text } } = await Tesseract.recognize(c, 'eng', {
+    tessedit_char_whitelist: 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-'
+  });
+  return (text.toUpperCase().match(/[A-Z]{1,4}[-\s]?\d{1,5}/) || [])[0] || '';
+}</pre>
+            <button id="copyOcrCodeBtn" type="button" class="btn-secondary w-full text-xs font-semibold" style="min-height: 32px;">Salin Kode OCR</button>
+          </div>
+          <div class="grid grid-cols-1 md:grid-cols-3 gap-2.5 text-xs">
+            <div class="formula-box space-y-1"><div class="font-semibold">Taper &amp; DBH 1,3 m</div><div class="mono text-[10.5px]" style="color: var(--ink-2);">h = h_cam + Z·(tan(φ+θy) − tan γ)</div><div class="mono text-[10.5px]" style="color: var(--ink-2);">DBH₁.₃ = d(h)·((H−1,3)/(H−h))^k</div><div id="fLive1" class="num text-[11px] font-medium pt-0.5" style="color: var(--blue);"></div></div>
+            <div class="formula-box space-y-1"><div class="font-semibold">Tinggi &amp; Volume Tajuk</div><div class="mono text-[10.5px]" style="color: var(--ink-2);">ln(H) = 0,893−0,05+0,76 lnD−0,034(lnD)²</div><div class="mono text-[10.5px]" style="color: var(--ink-2);">V_cone=πW²L/12 · V_cyl=πW²L/4</div><div id="fLive2" class="num text-[11px] font-medium pt-0.5" style="color: var(--blue);"></div></div>
+            <div class="formula-box space-y-1"><div class="font-semibold">Biomassa &amp; Karbon</div><div class="mono text-[10.5px]" style="color: var(--ink-2);">AGB = 0,0673·(ρ·D²·H)^0,976</div><div class="mono text-[10.5px]" style="color: var(--ink-2);">C = 0,47·AGB · CO₂e = C·(44/12)</div><div id="fLive3" class="num text-[11px] font-medium pt-0.5" style="color: var(--blue);"></div></div>
+          </div>
+        </div>
+      </div>
+    </details>
+  </section>
+</main>
+
+<!-- SETTINGS SHEET -->
+<div id="settingsSheet" class="sheet-backdrop" role="dialog" aria-modal="true" aria-labelledby="settingsTitle">
+  <div class="card w-full max-w-md p-6 space-y-5" style="background: var(--surface); border-radius: 28px;">
+    <div class="w-10 h-1 rounded-full mx-auto -mt-2" style="background: var(--hairline);"></div>
+    <div class="flex items-center justify-between">
+      <h3 id="settingsTitle" class="text-base font-semibold">Pengaturan Tampilan</h3>
+      <button id="closeSettingsBtn" type="button" class="text-sm font-semibold cursor-pointer" style="color: var(--blue);">Selesai</button>
+    </div>
+    <div class="space-y-4">
+      <div class="space-y-2">
+        <div class="text-xs font-medium" style="color: var(--muted);">Liquid Glass Mode</div>
+        <div class="grid grid-cols-3 gap-1.5 p-1.5 rounded-full" style="background: var(--well);">
+          <button type="button" class="glass-mode-btn py-2 rounded-full text-xs font-medium cursor-pointer" data-glass="clear">Clear</button>
+          <button type="button" class="glass-mode-btn py-2 rounded-full text-xs font-semibold cursor-pointer" data-glass="regular">Regular</button>
+          <button type="button" class="glass-mode-btn py-2 rounded-full text-xs font-medium cursor-pointer" data-glass="tinted">Tinted</button>
+        </div>
+      </div>
+      <div class="flex items-center justify-between pt-3.5 border-t" style="border-color: var(--hairline);">
+        <div><div class="text-sm font-medium">Mode Gelap</div><div class="text-xs" style="color: var(--muted);">Nyaman di lapangan terang atau teduh</div></div>
+        <label class="switch"><input id="darkModeToggle" type="checkbox"><span class="slider-track"><span class="slider-thumb"></span></span></label>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- APPLE EDITORIAL REPORT PREVIEW SHEET -->
+<div id="reportSheet" class="sheet-backdrop" role="dialog" aria-modal="true" aria-labelledby="reportSheetTitle">
+  <div class="card w-full max-w-4xl max-h-[92vh] flex flex-col overflow-hidden" style="background: var(--surface); border-radius: 28px;">
+    <div class="px-5 py-3.5 flex flex-wrap items-center justify-between gap-2 border-b" style="border-color: var(--hairline);">
+      <div>
+        <h3 id="reportSheetTitle" class="text-sm sm:text-base font-semibold">Pratinjau Laporan Editorial (A4)</h3>
+        <div class="text-[11px]" style="color: var(--muted);">Tata letak Apple Editorial · Siap cetak atau simpan ke PDF</div>
+      </div>
+      <div class="flex flex-wrap items-center gap-2">
+        <button id="printReportBtn" type="button" class="btn-primary px-3.5 py-1.5 text-xs" style="min-height: 34px;">Cetak / Simpan PDF</button>
+        <button id="downloadReportHtmlBtn" type="button" class="btn-secondary px-3 py-1.5 text-xs" style="min-height: 34px;">Unduh Laporan (.html)</button>
+        <button id="closeReportBtn" type="button" class="text-xs font-semibold px-2 py-1.5 cursor-pointer" style="color: var(--blue);">Tutup</button>
+      </div>
+    </div>
+    <div class="overflow-y-auto p-4 sm:p-7" style="background: #E5E5EA;">
+      <div id="reportPreviewContent" class="ed-paper max-w-[760px] mx-auto p-6 sm:p-10 rounded-lg shadow-sm border border-black/5"></div>
+    </div>
+  </div>
+</div>
+
+<!-- PRINT-ONLY A4 AREA -->
+<div id="printReportArea" class="ed-paper"></div>
+
+<div id="toast" class="toast liquid-glass px-4 py-2 rounded-full text-xs font-semibold"></div>
+
+<script>
+// === 1. DEFAULT GEOMETRY CONSTANTS (SPECIES NAME IS USER-OWNED) ===
+const DEFAULT_WOOD_DENSITY = 0.60;
+const NATURAL_TAPER_C0 = 0.035;
+const DEFAULT_CROWN_RATIO = 0.45;
+
+const KNOWN_OPTICAL_DB = [
+  { match: /iphone/i, label: 'Apple iPhone', sensorW: 9.8, sensorH: 7.35, f35: 24, k1: -0.14, k2: 0.03 },
+  { match: /s24|sm-s92/i, label: 'Samsung S24', sensorW: 9.6, sensorH: 7.2, f35: 23, k1: -0.15, k2: 0.03 },
+  { match: /pixel/i, label: 'Google Pixel', sensorW: 9.8, sensorH: 7.35, f35: 24, k1: -0.13, k2: 0.02 },
+  { match: /android|xiaomi|redmi|oppo|vivo|realme/i, label: 'Android Camera', sensorW: 6.4, sensorH: 4.8, f35: 26, k1: -0.18, k2: 0.04 }
+];
+
+const state = {
+  device: { name: 'Perangkat Chrome', source: 'UA-CH', sensorW: 6.4, sensorH: 4.8, f35: 26, fPhysical: null, k1: -0.16, k2: 0.03, orientation: 1, digitalZoom: 1.0 },
+  pose: { pitchDeg: 0, yawDeg: 0, rollDeg: 0, gyroActive: false },
+  nativeW: 4032, nativeH: 3024, userUploadedDbh: false, showOverlay: true, simSeed: 0,
+  stemForm: 'Silindris', taperRate: 0, cardDetectedAuto: false, scanRowsDebug: [], detectedAxis: null,
+  leftEdgeFit: null, rightEdgeFit: null, vanishingPoint: null, convergenceRate: 0, tagRoi: null,
+  confidence: 90, viewDirLabel: 'Depan', showWoodMask: false, woodPct: 0, leafPct: 0, bgPct: 0, darkBg: false, lastMlRawPreds: null,
+  points: { mL: {x:0.43,y:0.53,color:'#FF9500',label:'Skala L'}, mR: {x:0.51,y:0.53,color:'#FF9500',label:'Skala R'}, tL: {x:0.34,y:0.43,color:'#007AFF',label:'DBH L'}, tR: {x:0.62,y:0.43,color:'#007AFF',label:'DBH R'} },
+  dragging: null, liveStream: null, dbhDistChart: null,
+  treeLog: [
+    { id: 1, code: 'JT-01', plot: 'Petak 5', speciesName: '—', wd: 0.55, shape: 'paraboloid', dbh: 24.6, verified: false, conf: 92, stemForm: 'Silindris' },
+    { id: 2, code: 'KP-04', plot: 'Petak 16A', speciesName: '—', wd: 0.72, shape: 'cylinder', dbh: 14.8, verified: true, conf: 88, stemForm: 'Paraboloid' },
+    { id: 3, code: 'PN-02', plot: 'Petak 7', speciesName: '—', wd: 0.54, shape: 'cone', dbh: 29.4, verified: false, conf: 86, stemForm: 'Kerucut' }
+  ]
+};
+
+function showToast(msg) {
+  const el = document.getElementById('toast'); el.textContent = msg; el.classList.add('show');
+  clearTimeout(showToast._t); showToast._t = setTimeout(() => el.classList.remove('show'), 2500);
+}
+
+function setGuidance(text, confPct) {
+  const c = Math.max(25, Math.min(99, Math.round(confPct))); state.confidence = c;
+  document.getElementById('guidanceText').textContent = text;
+  const b = document.getElementById('confidenceBadge'), d = document.getElementById('guidanceDot');
+  b.textContent = `Kepercayaan: ${c}% (${c>=80?'Tinggi':c>=60?'Sedang':'Rendah'})`;
+  if (c >= 80) { b.style.background = 'rgba(52,199,89,0.15)'; b.style.color = 'var(--green)'; d.style.background = 'var(--green-fill)'; }
+  else if (c >= 60) { b.style.background = 'rgba(217,119,6,0.15)'; b.style.color = 'var(--orange)'; d.style.background = 'var(--orange)'; }
+  else { b.style.background = 'rgba(215,0,21,0.15)'; b.style.color = 'var(--red)'; d.style.background = 'var(--red)'; }
+}
+
+// === 2. HELPER COPY WITH FALLBACK ===
+function copyTextSafe(txt, msg) {
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    navigator.clipboard.writeText(txt).then(() => showToast(msg)).catch(() => fallbackCopy(txt, msg));
+  } else { fallbackCopy(txt, msg); }
+}
+function fallbackCopy(txt, msg) {
+  const ta = document.createElement('textarea'); ta.value = txt; ta.style.position = 'fixed'; ta.style.opacity = '0';
+  document.body.appendChild(ta); ta.select();
+  try { document.execCommand('copy'); showToast(msg); } catch (e) { showToast('Gagal menyalin.'); }
+  document.body.removeChild(ta);
+}
+
+// === 3. AUTO DEVICE / EXIF ===
+async function autoDetectBrowserDevice() {
+  let raw = navigator.userAgent || '', label = 'Perangkat Chrome', source = 'User-Agent';
+  if (navigator.userAgentData && navigator.userAgentData.getHighEntropyValues) {
+    try { const h = await navigator.userAgentData.getHighEntropyValues(['model','platform']); if (h.model) { raw = `${h.platform} ${h.model}`; label = `${h.model} (${h.platform})`; source = 'Chrome UA-CH'; } } catch (e) {}
+  }
+  const m = KNOWN_OPTICAL_DB.find(p => p.match.test(raw));
+  if (m) { state.device.name = label.length > 3 ? label : m.label; Object.assign(state.device, { sensorW:m.sensorW, sensorH:m.sensorH, f35:m.f35, k1:m.k1, k2:m.k2, source }); }
+  else { state.device.name = label; state.device.source = source; }
+  updateDeviceUI();
+}
+function getIntrinsics() {
+  const d = state.device, cf = Math.hypot(36,24)/Math.max(1,Math.hypot(d.sensorW,d.sensorH));
+  const fMm = (d.fPhysical || (d.f35/cf)) * (d.digitalZoom || 1);
+  return { cf, fMm, fx: fMm*(state.nativeW/d.sensorW), fy: fMm*(state.nativeH/d.sensorH), cx: state.nativeW/2, cy: state.nativeH/2 };
+}
+function updateDeviceUI() {
+  const K = getIntrinsics();
+  document.getElementById('deviceSourceTag').textContent = state.device.source;
+  document.getElementById('connStatusPill').textContent = `● ${state.device.source} · ${state.device.f35}mm`;
+  document.getElementById('autoLensDetails').textContent = `${state.device.name} · f35=${state.device.f35}mm · CF=${K.cf.toFixed(2)}× · k1=${state.device.k1.toFixed(2)}`;
+}
+function parseExif(buffer) {
+  const v = new DataView(buffer); if (v.byteLength < 12 || v.getUint16(0, false) !== 0xFFD8) return null;
+  let off = 2; const info = {};
+  while (off + 4 < v.byteLength) {
+    const marker = v.getUint16(off, false); off += 2;
+    if (marker === 0xFFE1) {
+      const len = v.getUint16(off, false);
+      if (off + 8 < v.byteLength && String.fromCharCode(v.getUint8(off+2),v.getUint8(off+3),v.getUint8(off+4),v.getUint8(off+5)) === 'Exif') {
+        const tiff = off + 8, lit = v.getUint16(tiff, false) === 0x4949;
+        const g16 = p => v.getUint16(p, lit), g32 = p => v.getUint32(p, lit);
+        const rStr = (p, n) => { let s=''; for (let i=0;i<n&&p+i<v.byteLength;i++){ const c=v.getUint8(p+i); if(!c)break; s+=String.fromCharCode(c); } return s.trim(); };
+        const readIFD = p => {
+          if (p+2 > v.byteLength) return; const cnt = g16(p);
+          for (let i=0;i<cnt;i++){ const e=p+2+i*12; if(e+12>v.byteLength)break; const tag=g16(e), type=g16(e+2), count=g32(e+4), vo=count<=4?e+8:tiff+g32(e+8);
+            if(tag===0x010F&&type===2) info.make=rStr(vo,count); if(tag===0x0110&&type===2) info.model=rStr(vo,count);
+            if(tag===0x8769) readIFD(tiff+g32(e+8)); if(tag===0xA405) info.focalLength35mm=g16(e+8);
+            if(tag===0x920A&&type===5&&vo+8<=v.byteLength&&g32(vo+4)) info.focalLength=g32(vo)/g32(vo+4);
+          }
+        };
+        readIFD(tiff+g32(tiff+4));
+      }
+      off += len;
+    } else if ((marker & 0xFF00) === 0xFF00) { if (marker === 0xFFDA) break; off += v.getUint16(off, false); } else break;
+  }
+  return Object.keys(info).length ? info : null;
+}
+
+// === 3B. TRAINED 7-CLASS ANGLE CLASSIFIER (400 PHOTOS, 42 FEAT + RADIAL SKY, 5-FOLD CV 53.8% / 4-MODE 64.8%) ===
+const ANGLE_MODEL = {"classes": ["aerial_top_down", "branches_foliage", "canopy_upward", "forest_stand", "full_tree", "roots_base", "trunk_bark"], "labels_id": {"aerial_top_down": "Dari Atas / Udara", "branches_foliage": "Cabang & Dedaunan", "canopy_upward": "Tajuk Dari Bawah", "forest_stand": "Tegakan Hutan", "full_tree": "Pohon Utuh (Depan/Samping)", "roots_base": "Akar & Pangkal", "trunk_bark": "Batang / Kulit Dekat (DBH)"}, "cv_accuracy_7": 0.5375, "cv_accuracy_4grp": 0.6475, "l2": 3.0, "train_samples": 400, "n_features": 42, "mu": [0.49906, 0.16765, 0.05078, 0.30113, 0.14237, 0.00272, 0.47213, 0.43262, 0.17313, 0.06352, 0.14912, 0.12811, 0.05729, 0.48714, 0.40217, 0.14685, 0.06913, 0.09012, 0.13236, 0.08982, 0.47118, 0.47934, 0.21043, 0.07173, 0.07403, -0.01511, 0.00346, -0.05704, 0.211, -0.07766, 0.0969, 0.18012, 0.34985, 0.49557, 0.18238, 0.1252, 0.16038, 0.20585, -0.08064, 0.13304, 0.21065, 0.03452], "sd": [0.17676, 0.06349, 0.10211, 0.33762, 0.11958, 0.16167, 0.11252, 0.1344, 0.05794, 0.10117, 0.20742, 0.09194, 0.10991, 0.08802, 0.16192, 0.05896, 0.1091, 0.18455, 0.09816, 0.11119, 0.07394, 0.07538, 0.12429, 0.03196, 0.0259, 0.10278, 0.16207, 0.12912, 0.33693, 0.33644, 0.18785, 0.20218, 0.29272, 0.29983, 0.33601, 0.20119, 0.20474, 0.22178, 0.18075, 0.12944, 0.23692, 0.03369], "W": [[0.1212, -0.0574, 0.2009, 0.097, -0.5725, 0.0074, 0.2034], [-0.7067, -0.1108, 0.2862, -0.0699, -0.0428, 0.3867, 0.2573], [-0.4141, -0.3125, 0.0485, -0.1274, 0.3557, 0.7382, -0.2884], [-0.1843, 0.0904, 0.0619, -0.0002, -0.0339, -0.049, 0.1151], [0.215, 0.4076, 0.1776, 0.1356, -0.6941, 0.1873, -0.429], [-0.145, 0.2055, 0.2792, -0.2933, -0.6698, -0.0746, 0.698], [-1.2158, 0.51, -0.1907, 0.075, 0.0714, 0.5098, 0.2404], [-0.2224, 0.3349, -0.5358, -0.1932, 0.6805, -0.0591, -0.0049], [-0.383, -0.0146, 0.0677, -0.1449, 0.3313, 0.0944, 0.049], [0.2881, -0.074, -0.5527, 0.2291, 0.3182, -0.2003, -0.0084], [0.1667, 0.0912, -0.2276, -0.2158, 0.3819, -0.0749, -0.1215], [0.2031, 0.7839, -0.0369, -0.9736, 0.0288, -0.0412, 0.0359], [-0.1249, 0.3789, -0.0147, -0.4555, -0.2966, 0.0067, 0.5061], [-0.146, -0.0553, 0.0934, 0.1431, -0.2089, 0.2083, -0.0346], [-0.021, 0.2703, 0.0731, -0.5325, -0.3777, 0.2589, 0.3288], [0.2114, -0.5859, 0.095, 0.0128, -0.0685, 0.1345, 0.2007], [0.1355, -0.2435, 0.0257, 0.4126, -0.2639, -0.4929, 0.4264], [-0.0033, 0.1859, 0.1839, -0.0081, -0.2201, -0.3464, 0.2081], [-0.0079, -0.1436, 0.0595, 0.0836, 0.3463, 0.1191, -0.4571], [-0.1016, -0.4151, -0.0218, -0.1763, 0.5238, 0.1904, 0.0007], [0.6135, -0.2354, 0.159, 0.1386, -0.8108, -0.2236, 0.3586], [-0.4632, 0.009, -0.2739, 0.171, -0.0481, 0.1949, 0.4103], [0.0986, -0.1207, 0.0705, -0.0659, -0.1914, 0.1757, 0.0331], [-0.1599, 0.2287, -0.311, 0.2793, -0.0296, 0.3416, -0.3492], [0.1959, 0.6477, -0.0687, -0.2433, -0.4798, -0.1497, 0.0979], [-0.0252, 0.4434, 0.4038, 0.4781, -0.7074, -0.2766, -0.316], [-0.091, 0.2929, 0.1759, 0.1428, -0.1127, -0.1376, -0.2703], [0.0382, -0.025, -0.505, 0.2078, -0.0699, 0.0338, 0.3201], [-0.1828, -0.0113, -0.0387, 0.0042, 0.0866, 0.1406, 0.0014], [-0.2122, -0.4693, -0.1059, 0.1705, -0.2034, 0.4851, 0.3353], [0.1321, -0.287, 0.126, 0.5502, -0.2131, -0.2162, -0.092], [-0.0466, 0.138, 0.0126, -0.0764, 0.0447, -0.1583, 0.0859], [0.0887, -0.1601, 0.2167, 0.4711, -0.178, -0.2959, -0.1425], [-0.0433, 0.0248, -0.4087, -0.3618, -0.1268, 0.5673, 0.3485], [0.8354, 0.5268, -0.2676, -0.4093, -0.1899, 0.0963, -0.5917], [-0.0599, -0.1259, 0.4466, -0.0387, -0.0505, -0.1444, -0.0272], [0.0559, 0.3168, -0.3663, -0.3628, 0.1973, -0.0885, 0.2476], [-0.1056, 0.0618, 0.1697, 0.108, -0.039, -0.1908, -0.0041], [0.0629, -0.216, 0.2888, -0.1755, -0.0084, 0.0735, -0.0252], [-0.2034, 0.7244, -0.3132, 0.073, -0.2614, 0.0738, -0.0932], [-0.1904, 0.2376, -0.1785, 0.1411, -0.1122, -0.0096, 0.112], [-0.1508, 0.0179, 0.3675, 0.0186, 0.0182, -0.1339, -0.1374]], "b": [-0.5735, -0.1979, 0.9978, -0.0681, 0.2534, -0.7086, 0.2968], "class_stats": {"aerial_top_down": {"support": 45, "correct": 26, "precision": 0.591, "recall": 0.578, "f1": 0.584}, "branches_foliage": {"support": 45, "correct": 25, "precision": 0.595, "recall": 0.556, "f1": 0.575}, "canopy_upward": {"support": 65, "correct": 21, "precision": 0.404, "recall": 0.323, "f1": 0.359}, "forest_stand": {"support": 55, "correct": 27, "precision": 0.45, "recall": 0.491, "f1": 0.47}, "full_tree": {"support": 60, "correct": 37, "precision": 0.561, "recall": 0.617, "f1": 0.587}, "roots_base": {"support": 60, "correct": 40, "precision": 0.615, "recall": 0.667, "f1": 0.64}, "trunk_bark": {"support": 70, "correct": 39, "precision": 0.549, "recall": 0.557, "f1": 0.553}}};
+const mlFeatCanvas = document.createElement('canvas');
+mlFeatCanvas.width = 128; mlFeatCanvas.height = 96;
+
+let localModelMeta = null;
+function fuseSensorWithMl(rawPreds) {
+  if (!rawPreds || !rawPreds.length) return rawPreds;
+  const badgeEl = document.getElementById('mlArchBadge');
+  if (!state.pose.gyroActive) {
+    if (badgeEl) {
+      badgeEl.textContent = localModelMeta
+        ? `Continuous ML (${localModelMeta.train_samples} foto · CV ${Math.round((localModelMeta.cv_accuracy_7 || 0) * 100)}%)`
+        : '42-Feat + TTA · Built-in';
+    }
+    return rawPreds;
+  }
+  const pitch = state.pose.pitchDeg;
+  const priors = {
+    aerial_top_down: pitch < -55 ? 2.4 : pitch < -30 ? 0.5 : -1.6,
+    roots_base: (pitch >= -55 && pitch <= -18) ? 2.1 : pitch < -55 ? 0.4 : -0.9,
+    trunk_bark: (pitch > -20 && pitch < 25) ? 1.5 : -0.8,
+    full_tree: (pitch > -15 && pitch < 32) ? 1.4 : -0.7,
+    forest_stand: (pitch > -15 && pitch < 25) ? 1.1 : -0.7,
+    branches_foliage: (pitch >= 22 && pitch <= 55) ? 1.5 : pitch > 55 ? 0.6 : -0.7,
+    canopy_upward: pitch >= 42 ? 2.5 : pitch >= 25 ? 0.9 : -1.5
+  };
+  let sumW = 0;
+  const fused = rawPreds.map(p => {
+    const w = Math.max(1e-4, p.prob) * Math.exp(priors[p.cls] || 0);
+    sumW += w;
+    return { cls: p.cls, label: p.label, prob: w };
+  }).map(p => ({ ...p, prob: p.prob / (sumW || 1) })).sort((a, b) => b.prob - a.prob);
+  if (badgeEl) badgeEl.textContent = `IMU + ML Fusion (${pitch.toFixed(0)}°)`;
+  return fused;
+}
+
+async function loadLocalTrainedModel() {
+  if (window.location.protocol === 'file:') return false;
+  try {
+    const resp = await fetch('./wanascan_local_model.json', { cache: 'no-store' });
+    if (!resp.ok) return false;
+    const m = await resp.json();
+    if (!m || !Array.isArray(m.mu) || !Array.isArray(m.sd)) return false;
+    ANGLE_MODEL.arch = m.arch || 'linear_42_tta';
+    ANGLE_MODEL.mu = m.mu;
+    ANGLE_MODEL.sd = m.sd;
+    if (Array.isArray(m.layers)) {
+      ANGLE_MODEL.layers = m.layers;
+    } else if (Array.isArray(m.W) && Array.isArray(m.b)) {
+      ANGLE_MODEL.layers = null;
+      ANGLE_MODEL.W = m.W;
+      ANGLE_MODEL.b = m.b;
+    } else {
+      return false;
+    }
+    localModelMeta = m;
+    const badgeEl = document.getElementById('mlArchBadge');
+    if (badgeEl && !state.pose.gyroActive) {
+      const modelTag = m.model_name || m.arch || 'ML';
+      badgeEl.textContent = `${modelTag} (${m.train_samples} foto · CV ${Math.round((m.cv_accuracy_7 || 0) * 100)}%)`;
+    }
+    if (state.userUploadedDbh) autoDetectAll();
+    else if (state.lastMlRawPreds) renderMlAngleUI(classifyPhotoAngleML(dbhBgBuffer));
+    return true;
+  } catch (err) {
+    return false;
+  }
+}
+window.addEventListener('DOMContentLoaded', loadLocalTrainedModel);
+
+function _scoreAngleFromImageData(d, w, h) {
+  // Extract 42 features from ImageData
+  const N = w * h;
+  const lum = new Float32Array(N), sat = new Float32Array(N), exg = new Float32Array(N);
+  const warm = new Float32Array(N), sky = new Float32Array(N), grn = new Float32Array(N);
+  for (let p = 0; p < N; p++) {
+    const i = p * 4, r = d[i], g = d[i+1], b = d[i+2];
+    const l = (0.299*r + 0.587*g + 0.114*b) / 255.0;
+    const s = (Math.max(r,g,b) - Math.min(r,g,b)) / 255.0;
+    const e = (2*g - r - b) / 255.0;
+    lum[p] = l; sat[p] = s; exg[p] = e; warm[p] = (r - b) / 255.0;
+    sky[p] = (((b - r) > 18 && b > 95) || (l > 0.80 && s < 0.15)) ? 1 : 0;
+    grn[p] = e > 0.06 ? 1 : 0;
+  }
+  let gxSum = 0, gxCnt = 0, gySum = 0, gyCnt = 0;
+  const gxRow = new Float32Array(h), gyRow = new Float32Array(h);
+  for (let y = 0; y < h; y++) {
+    let rx = 0, ry = 0, cxg = 0, cyg = 0;
+    for (let x = 0; x < w - 2; x++) {
+      const v = Math.abs(lum[y*w + x + 2] - lum[y*w + x]);
+      rx += v; cxg++; gxSum += v; gxCnt++;
+    }
+    if (y < h - 2) {
+      for (let x = 0; x < w; x++) {
+        const v = Math.abs(lum[(y+2)*w + x] - lum[y*w + x]);
+        ry += v; cyg++; gySum += v; gyCnt++;
+      }
+    }
+    gxRow[y] = rx / Math.max(1, cxg);
+    gyRow[y] = cyg ? ry / cyg : 0;
+  }
+  const gMagX = gxSum / Math.max(1, gxCnt), gMagY = gySum / Math.max(1, gyCnt);
+  const orientRatio = gMagX / (gMagX + gMagY + 1e-6);
+
+  const t1 = Math.floor(h / 3), t2 = Math.floor((2 * h) / 3);
+  let sfCnt = 0, sfTot = 0;
+  for (let y = t1; y < t2; y++) {
+    for (let x = 0; x < w - 1; x++) {
+      if (Math.abs(lum[y*w + x + 1] - lum[y*w + x]) > 0.08) sfCnt++;
+      sfTot++;
+    }
+  }
+  const stripeFreq = sfCnt / Math.max(1, sfTot);
+
+  const feats = [];
+  const zSky = [], zGrn = [], zLum = [];
+  for (const [y0, y1] of [[0, t1], [t1, t2], [t2, h]]) {
+    let ml=0, me=0, ms=0, msa=0, mw=0, mgx=0, mgy=0, c=0;
+    for (let y = y0; y < y1; y++) {
+      mgx += gxRow[y]; mgy += gyRow[y];
+      for (let x = 0; x < w; x++) {
+        const p = y*w + x; ml += lum[p]; me += exg[p]; ms += sky[p]; msa += sat[p]; mw += warm[p]; c++;
+      }
+    }
+    const avgL = ml/c, avgS = ms/c;
+    let varL = 0, gCnt = 0;
+    for (let y = y0; y < y1; y++) for (let x = 0; x < w; x++) {
+      const p = y*w + x; varL += (lum[p] - avgL)**2; gCnt += grn[p];
+    }
+    zLum.push(avgL); zSky.push(avgS); zGrn.push(gCnt/c);
+    const zgx = mgx / Math.max(1, y1 - y0), zgy = mgy / Math.max(1, y1 - y0);
+    feats.push(avgL, Math.sqrt(varL/c), me/c, avgS, msa/c, mw/c, zgx / (zgx + zgy + 1e-6));
+  }
+
+  let cL=0,cG=0,cS=0,cN=0, bL=0,bG=0,bS=0,bN=0, totS=0, totG=0, totW=0;
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    const p = y*w + x;
+    const isCenter = y >= h/4 && y < 3*h/4 && x >= w/4 && x < 3*w/4;
+    if (isCenter) { cL+=lum[p]; cG+=grn[p]; cS+=sky[p]; cN++; }
+    else { bL+=lum[p]; bG+=grn[p]; bS+=sky[p]; bN++; }
+    totS += sky[p]; totG += grn[p];
+    if (!sky[p] && !grn[p]) totW++;
+  }
+  const aspect = state.nativeW / Math.max(1, state.nativeH);
+  // 7 radial sky-gap symmetry features matching Python training pipeline
+  let rInS=0, rInN=0, rMidS=0, rMidN=0, rOutS=0, rOutN=0;
+  const secS = new Float32Array(8), secN = new Float32Array(8);
+  let gapH=0, gapHN=0, gapV=0, gapVN=0;
+  for (let y = 0; y < h; y++) {
+    const ny = (y - (h - 1) / 2.0) / (h / 2.0);
+    for (let x = 0; x < w; x++) {
+      const p = y * w + x;
+      const nx = (x - (w - 1) / 2.0) / (w / 2.0);
+      const rad = Math.hypot(nx, ny);
+      const sv = sky[p];
+      if (rad < 0.38) { rInS += sv; rInN++; }
+      else if (rad < 0.78) { rMidS += sv; rMidN++; }
+      else { rOutS += sv; rOutN++; }
+      const ang = (Math.atan2(ny, nx) + Math.PI) / (2.0 * Math.PI);
+      const sec = Math.min(7, Math.max(0, Math.floor(ang * 8)));
+      secS[sec] += sv; secN[sec]++;
+      if (x < w - 1) { if (sv !== sky[p + 1]) gapH++; gapHN++; }
+      if (y < h - 1) { if (sv !== sky[p + w]) gapV++; gapVN++; }
+    }
+  }
+  const sIn = rInS / Math.max(1, rInN), sMid = rMidS / Math.max(1, rMidN), sOut = rOutS / Math.max(1, rOutN);
+  const secVals = []; let secSum = 0;
+  for (let k = 0; k < 8; k++) { const v = secS[k] / Math.max(1, secN[k]); secVals.push(v); secSum += v; }
+  const secMean = secSum / 8;
+  let secVar = 0, oppSum = 0;
+  for (let k = 0; k < 8; k++) secVar += (secVals[k] - secMean) ** 2;
+  for (let k = 0; k < 4; k++) oppSum += Math.abs(secVals[k] - secVals[k + 4]);
+  const skyGapEdges = ((gapH / Math.max(1, gapHN)) + (gapV / Math.max(1, gapVN))) / 2.0;
+
+  feats.push(
+    orientRatio, stripeFreq, gMagX, gMagY,
+    (cL/cN)-(bL/bN), (cG/cN)-(bG/bN), (cS/cN)-(bS/bN),
+    zSky[0]-zSky[2], zGrn[0]-zGrn[2], zLum[0]-zLum[2],
+    totS/N, totG/N, totW/N,
+    Math.log(Math.max(0.2, Math.min(5.0, aspect))),
+    sIn, sMid, sOut, sIn - sOut, Math.sqrt(secVar / 8), oppSum / 4, skyGapEdges
+  );
+
+  // Standardize & forward pass (supports linear or multi-layer MLP)
+  const K = ANGLE_MODEL.classes.length;
+  const xNorm = new Float64Array(feats.length);
+  for (let j = 0; j < feats.length; j++) {
+    xNorm[j] = (feats[j] - ANGLE_MODEL.mu[j]) / (ANGLE_MODEL.sd[j] || 1);
+  }
+  if (Array.isArray(ANGLE_MODEL.layers) && ANGLE_MODEL.layers.length) {
+    let act = xNorm;
+    for (let li = 0; li < ANGLE_MODEL.layers.length; li++) {
+      const layer = ANGLE_MODEL.layers[li];
+      const outDim = layer.b.length;
+      const next = new Float64Array(outDim);
+      for (let k = 0; k < outDim; k++) {
+        let z = layer.b[k];
+        for (let j = 0; j < act.length; j++) z += act[j] * layer.W[j][k];
+        next[k] = (layer.act === 'relu' && z < 0) ? 0 : z;
+      }
+      act = next;
+    }
+    return Array.from(act);
+  }
+  const logits = new Array(K).fill(0);
+  for (let k = 0; k < K; k++) {
+    let z = ANGLE_MODEL.b[k];
+    for (let j = 0; j < xNorm.length; j++) z += xNorm[j] * ANGLE_MODEL.W[j][k];
+    logits[k] = z;
+  }
+  return logits;
+}
+
+function classifyPhotoAngleML(sourceCanvas) {
+  const w = 128, h = 96;
+  const ctx = mlFeatCanvas.getContext('2d', { willReadFrequently: true });
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.drawImage(sourceCanvas, 0, 0, w, h);
+  const lOrig = _scoreAngleFromImageData(ctx.getImageData(0, 0, w, h).data, w, h);
+
+  ctx.save();
+  ctx.translate(w, 0);
+  ctx.scale(-1, 1);
+  ctx.drawImage(sourceCanvas, 0, 0, w, h);
+  ctx.restore();
+  const lFlip = _scoreAngleFromImageData(ctx.getImageData(0, 0, w, h).data, w, h);
+
+  const avgLogits = lOrig.map((v, k) => 0.5 * (v + lFlip[k]));
+  const mx = Math.max(...avgLogits);
+  const exps = avgLogits.map(v => Math.exp(v - mx));
+  const sumE = exps.reduce((a, b) => a + b, 0) || 1;
+  const raw = ANGLE_MODEL.classes.map((cls, k) => ({
+    cls, label: ANGLE_MODEL.labels_id[cls], prob: exps[k] / sumE
+  })).sort((a, b) => b.prob - a.prob);
+  state.lastMlRawPreds = raw;
+  return fuseSensorWithMl(raw);
+}
+
+function renderMlAngleUI(preds) {
+  const top = preds.slice(0, 3);
+  document.getElementById('mlAngleTopList').innerHTML = top.map((p, idx) => {
+    const pct = Math.round(p.prob * 100);
+    const barColor = idx === 0 ? 'var(--blue)' : 'var(--muted)';
+    return `<div><div class="flex justify-between"><span>${idx===0?'<strong>'+p.label+'</strong>':p.label}</span><span class="mono font-semibold">${pct}%</span></div>` +
+      `<div class="w-full h-1.5 rounded-full overflow-hidden mt-0.5" style="background: var(--hairline);"><div style="width:${pct}%;height:100%;background:${barColor};border-radius:999px;"></div></div></div>`;
+  }).join('');
+  const hints = {
+    trunk_bark: 'Optimal untuk pengukuran DBH dekat (pastikan kartu skala terlihat jelas).',
+    roots_base: 'Zona pangkal/banir — aktifkan koreksi taper ke atas (1,3 m).',
+    full_tree: 'Bagus untuk estimasi bentuk tajuk, tinggi & DBH menyeluruh.',
+    canopy_upward: 'Sudut tajuk dari bawah — cek juga kartu Tutupan Tajuk (Otsu).',
+    branches_foliage: 'Dominan cabang/daun — geser titik DBH manual bila perlu.',
+    aerial_top_down: 'Tampak atas/udara — tidak disarankan untuk DBH langsung.',
+    forest_stand: 'Banyak batang dalam satu frame — pastikan titik DBH mengunci pohon target.'
+  };
+  document.getElementById('mlAngleHint').textContent = hints[preds[0].cls] || '';
+  const fbSel = document.getElementById('feedbackClassSelect');
+  if (fbSel && preds[0] && preds[0].cls) fbSel.value = preds[0].cls;
+}
+
+// === 4. PROCEDURAL SIMULATION, TAG ROI & 2-EDGE VANISHING POINT ANALYSIS ===
+const dbhCanvas = document.getElementById('dbhCanvas');
+const dbhCtx = dbhCanvas.getContext('2d');
+const dbhBgBuffer = document.createElement('canvas'); dbhBgBuffer.width = 900; dbhBgBuffer.height = 600;
+
+const SIM_TREES = [
+  { code: 'JT-01', tilt: 0, pitch: 48, yaw: -4, halfW: 120, barkRgb: [122, 98, 72], shape: 'paraboloid' },
+  { code: 'PN-04', tilt: 5, pitch: 58, yaw: 6, halfW: 112, barkRgb: [96, 62, 46], shape: 'cone' },
+  { code: 'KP-12', tilt: -8, pitch: 4, yaw: -6, halfW: 86, barkRgb: [160, 144, 120], shape: 'cylinder' },
+  { code: 'MH-08', tilt: 4, pitch: -8, yaw: 8, halfW: 110, barkRgb: [108, 92, 78], shape: 'umbrella' },
+  { code: 'KS-03', tilt: -4, pitch: 18, yaw: 3, halfW: 102, barkRgb: [132, 118, 98], shape: 'ellipsoid' }
+];
+
+function generateSimulatedTrunk() {
+  const sc = SIM_TREES[state.simSeed % SIM_TREES.length];
+  state.userUploadedDbh = false;
+  state.pose.pitchDeg = sc.pitch; state.pose.yawDeg = sc.yaw; state.pose.rollDeg = sc.tilt;
+  document.getElementById('treeCodeInput').value = sc.code;
+  document.getElementById('crownShapeSelect').value = sc.shape;
+
+  const w = dbhBgBuffer.width, h = dbhBgBuffer.height, ctx = dbhBgBuffer.getContext('2d');
+  // Sky + canopy background so dual-cue boundary detector mirrors field photos
+  const bg = ctx.createLinearGradient(0, 0, 0, h);
+  bg.addColorStop(0, '#DFF0FF'); bg.addColorStop(0.55, '#B7DCFF'); bg.addColorStop(1, '#8EB48A');
+  ctx.fillStyle = bg; ctx.fillRect(0, 0, w, h);
+  for (let i = 0; i < 65; i++) {
+    ctx.fillStyle = `rgb(${38+(i%22)},${92+((i*9)%45)},${34+(i%16)})`;
+    ctx.beginPath(); ctx.arc((i*97)%w, (i*53)%(h*0.72), 18+(i%26), 0, Math.PI*2); ctx.fill();
+  }
+
+  const [br, bgC, bb] = sc.barkRgb;
+  const taper = Math.max(-28, Math.min(92, (sc.pitch / 58) * 86));
+  ctx.save(); ctx.translate(w*0.49, h*0.56); ctx.rotate(sc.tilt*Math.PI/180);
+  const grad = ctx.createLinearGradient(-sc.halfW, 0, sc.halfW, 0);
+  grad.addColorStop(0, `rgb(${Math.max(0,br-48)},${Math.max(0,bgC-42)},${Math.max(0,bb-36)})`);
+  grad.addColorStop(0.45, `rgb(${br},${bgC},${bb})`);
+  grad.addColorStop(1, `rgb(${Math.max(0,br-58)},${Math.max(0,bgC-48)},${Math.max(0,bb-42)})`);
+  ctx.fillStyle = grad;
+  ctx.beginPath();
+  ctx.moveTo(-(sc.halfW - taper), -h*0.52); ctx.lineTo(sc.halfW - taper, -h*0.52);
+  ctx.lineTo(sc.halfW + taper, h*0.52); ctx.lineTo(-(sc.halfW + taper), h*0.52); ctx.closePath(); ctx.fill();
+
+  for (let i = 0; i < 28; i++) {
+    const f = (i/28)*2 - 1;
+    ctx.strokeStyle = 'rgba(24,18,12,0.34)';
+    ctx.lineWidth = 1.5 + (i % 3);
+    ctx.beginPath(); ctx.moveTo(f*(sc.halfW-taper)*0.88, -h*0.48); ctx.lineTo(f*(sc.halfW+taper)*0.88, h*0.48); ctx.stroke();
+  }
+  // White scale card & small numbered tree tag
+  ctx.fillStyle = '#FFFFFF'; ctx.fillRect(-33, 28, 66, 40);
+  ctx.strokeStyle = '#111'; ctx.lineWidth = 3; ctx.strokeRect(-30, 31, 60, 34);
+  ctx.fillStyle = '#111'; ctx.font = 'bold 14px monospace'; ctx.textAlign = 'center';
+  ctx.fillText(sc.code, 0, 53);
+  ctx.restore();
+
+  autoDetectAll();
+}
+
+function median(arr) { if (!arr.length) return 0; const s = [...arr].sort((a,b)=>a-b); const m = Math.floor(s.length/2); return s.length%2 ? s[m] : (s[m-1]+s[m])/2; }
+
+function theilSenFit(pts) {
+  const slopes = [];
+  for (let i = 0; i < pts.length; i++) {
+    for (let j = i + 1; j < pts.length; j++) {
+      const dy = pts[j].y - pts[i].y;
+      if (Math.abs(dy) > 20) slopes.push((pts[j].x - pts[i].x) / dy);
+    }
+  }
+  if (!slopes.length) return { m: 0, a: pts.length ? pts[0].x : 0 };
+  const m = Math.max(-2.5, Math.min(2.5, median(slopes)));
+  const a = median(pts.map(p => p.x - m * p.y));
+  return { m, a };
+}
+
+function detectTagRoi(imgData, w, h) {
+  let minX=w, maxX=0, minY=h, maxY=0, cnt=0;
+  for (let y = Math.round(h*0.28); y < Math.round(h*0.86); y += 2) {
+    for (let x = Math.round(w*0.14); x < Math.round(w*0.86); x += 2) {
+      const i = (y*w + x)*4, r = imgData[i], g = imgData[i+1], b = imgData[i+2];
+      const mn = Math.min(r,g,b), mx = Math.max(r,g,b);
+      if (mn > 195 && (mx - mn) < 32) { cnt++; if(x<minX)minX=x; if(x>maxX)maxX=x; if(y<minY)minY=y; if(y>maxY)maxY=y; }
+    }
+  }
+  const bw = maxX - minX, bh = maxY - minY;
+  if (cnt > 65 && bw > 22 && bw < w*0.32 && bh > 14 && bh < h*0.24) {
+    return { x: minX, y: minY, w: bw, h: bh, aspect: bw / Math.max(1, bh) };
+  }
+  return null;
+}
+
+const woodMaskCanvas = document.createElement('canvas');
+woodMaskCanvas.width = 900; woodMaskCanvas.height = 600;
+
+function autoDetectAll() {
+  const w = dbhBgBuffer.width, h = dbhBgBuffer.height;
+  const imgData = dbhBgBuffer.getContext('2d').getImageData(0, 0, w, h).data;
+
+  // 1. Detect white scale card / tree code plate ROI
+  const roi = detectTagRoi(imgData, w, h);
+  state.tagRoi = roi;
+  state.cardDetectedAuto = Boolean(roi);
+  if (roi) {
+    const cy = roi.y + roi.h / 2;
+    state.points.mL.x = roi.x / w; state.points.mL.y = cy / h;
+    state.points.mR.x = (roi.x + roi.w) / w; state.points.mR.y = cy / h;
+  }
+
+  // 2. Detect dark uniform studio background from top-left/top-right corners
+  const cornerLums = [];
+  for (let y = 0; y < 30; y += 3) {
+    for (let x = 0; x < 30; x += 3) {
+      const i1 = (y*w + x)*4, i2 = (y*w + (w - 1 - x))*4;
+      cornerLums.push(0.299*imgData[i1] + 0.587*imgData[i1+1] + 0.114*imgData[i1+2]);
+      cornerLums.push(0.299*imgData[i2] + 0.587*imgData[i2+1] + 0.114*imgData[i2+2]);
+    }
+  }
+  const darkBg = median(cornerLums) < 25;
+  state.darkBg = darkBg;
+
+  // 3. Per-pixel classification: wood/bark vs green leaf vs sky/studio bg
+  const isWood = new Uint8Array(w * h);
+  const maskCtx = woodMaskCanvas.getContext('2d');
+  const maskImg = maskCtx.createImageData(w, h);
+  let woodCnt = 0, leafCnt = 0;
+  for (let p = 0; p < w * h; p++) {
+    const i = p * 4, r = imgData[i], g = imgData[i+1], b = imgData[i+2];
+    const lum = 0.299*r + 0.587*g + 0.114*b;
+    const sat = Math.max(r, g, b) - Math.min(r, g, b);
+    const exg = 2*g - r - b;
+    const isGreen = exg > 18;
+    const isBlueSky = (b - r > 18) && b > 95;
+    const isWhiteSky = (lum > 218) && (sat < 30);
+    const isDark = darkBg && (lum < 22);
+    if (isGreen) {
+      leafCnt++;
+      maskImg.data[i] = 48; maskImg.data[i+1] = 209; maskImg.data[i+2] = 88; maskImg.data[i+3] = 85;
+    } else if (!isBlueSky && !isWhiteSky && !isDark) {
+      isWood[p] = 1; woodCnt++;
+      maskImg.data[i] = 255; maskImg.data[i+1] = 149; maskImg.data[i+2] = 0; maskImg.data[i+3] = 115;
+    }
+  }
+  maskCtx.putImageData(maskImg, 0, 0);
+  const totalPx = w * h;
+  state.woodPct = (woodCnt / totalPx) * 100;
+  state.leafPct = (leafCnt / totalPx) * 100;
+  state.bgPct = Math.max(0, 100 - state.woodPct - state.leafPct);
+
+  // 4. Bottom-up connected trunk tracking (rejects distant trees, crowns, dark footers)
+  const yNormList = [0.88, 0.84, 0.78, 0.72, 0.66, 0.60, 0.54, 0.48, 0.42, 0.36, 0.30, 0.24, 0.18];
+  const bandRow = new Uint8Array(w);
+  const tracked = [];
+  let prevMid = null, prevW = null;
+  for (const yn of yNormList) {
+    const ry = Math.round(yn * h);
+    for (let x = 0; x < w; x++) {
+      let votes = 0, tot = 0;
+      for (let dy = -2; dy <= 2; dy++) {
+        const yy = Math.max(0, Math.min(h - 1, ry + dy));
+        votes += isWood[yy * w + x]; tot++;
+      }
+      bandRow[x] = (votes / tot) > 0.52 ? 1 : 0;
+    }
+    // Bridge short bark fissures / sunlit spots <= 16 px
+    for (let x = 1; x < w - 1; x++) {
+      if (!bandRow[x]) {
+        let l = x - 1, rr = x + 1;
+        while (rr < w && !bandRow[rr] && (rr - l) <= 16) rr++;
+        if (bandRow[l] && rr < w && bandRow[rr]) { for (let k = x; k < rr; k++) bandRow[k] = 1; }
+      }
+    }
+    const runs = [];
+    let i = 0;
+    while (i < w) {
+      if (bandRow[i]) {
+        let j = i; while (j < w && bandRow[j]) j++;
+        const len = j - i;
+        if (len >= 18 && len < w * 0.88) runs.push({ xL: i, xR: j, mid: (i + j) / 2, width: len });
+        i = j;
+      } else i++;
+    }
+    if (!runs.length) continue;
+    let best = null;
+    if (prevMid === null) {
+      best = runs.reduce((a, b) => ((b.width - 0.12*Math.abs(b.mid - w/2)) > (a.width - 0.12*Math.abs(a.mid - w/2)) ? b : a));
+    } else {
+      const maxJump = Math.max(90, Math.min(170, prevW * 2.4));
+      const cands = runs.filter(rn => Math.abs(rn.mid - prevMid) < maxJump && rn.width < prevW * 2.1);
+      if (!cands.length) {
+        if (darkBg && tracked.length >= 2) break; // stop when reaching crown
+        continue;
+      }
+      best = cands.reduce((a, b) => ((Math.abs(b.mid - prevMid) - 0.15*Math.min(b.width, prevW)) < (Math.abs(a.mid - prevMid) - 0.15*Math.min(a.width, prevW)) ? b : a));
+    }
+    prevMid = best.mid; prevW = best.width;
+    tracked.push({ y: ry, xL: best.xL, xR: best.xR, mid: best.mid, width: best.width });
+  }
+  tracked.sort((a, b) => a.y - b.y);
+  state.scanRowsDebug = tracked;
+
+  let conf = state.cardDetectedAuto ? 62 : 52;
+  if (tracked.length >= 2) {
+    conf += Math.min(34, tracked.length * 3);
+    // 5. Independent 2-edge Theil-Sen fits & calibrated vanishing point convergence
+    const leftFit = theilSenFit(tracked.map(r => ({ y: r.y, x: r.xL })));
+    const rightFit = theilSenFit(tracked.map(r => ({ y: r.y, x: r.xR })));
+    state.leftEdgeFit = leftFit; state.rightEdgeFit = rightFit;
+
+    const c = rightFit.m - leftFit.m;
+    state.convergenceRate = c;
+    const midSlope = Math.max(-1.4, Math.min(1.4, (leftFit.m + rightFit.m) / 2));
+    const tiltRad = Math.atan(midSlope);
+    if (!state.pose.gyroActive) state.pose.rollDeg = tiltRad * 180 / Math.PI;
+
+    // Calibrated width floor prevents small-trunk pixel noise from exploding pitch
+    const K = getIntrinsics();
+    const fBuf = Math.max(300, Math.min(900, K.fx * (w / Math.max(1, state.nativeW))));
+    const wMid = median(tracked.map(r => r.width));
+    const denomW = Math.max(95, wMid);
+    const pitchFromVP = Math.atan(((c - NATURAL_TAPER_C0) * fBuf) / denomW) * 180 / Math.PI;
+    if (!state.pose.gyroActive) {
+      state.pose.pitchDeg = Math.max(-65, Math.min(72, pitchFromVP));
+    }
+
+    let vp = null;
+    if (Math.abs(c) > 0.04) {
+      const vpY = (leftFit.a - rightFit.a) / c;
+      const vpX = leftFit.a + leftFit.m * vpY;
+      vp = { x: vpX, y: vpY };
+      if (!state.pose.gyroActive) {
+        const vpOffset = (vpX - w / 2) / (w / 2);
+        state.pose.yawDeg = Math.max(-35, Math.min(35, -vpOffset * 28));
+      }
+    }
+    state.vanishingPoint = vp;
+
+    const rawTaper = (tracked[tracked.length-1].width - tracked[0].width) / Math.max(1, tracked[tracked.length-1].y - tracked[0].y);
+    state.taperRate = rawTaper;
+    state.stemForm = c < 0.06 ? 'Silindris' : c < 0.16 ? 'Paraboloid' : c < 0.35 ? 'Kerucut' : 'Neiloid';
+
+    // Pick DBH anchor row near lower-middle tracked trunk
+    const anchorRow = tracked[Math.floor(tracked.length * 0.65)];
+    const ty = anchorRow.y;
+    const xLAt = leftFit.a + leftFit.m * ty, xRAt = rightFit.a + rightFit.m * ty;
+    const cx = (xLAt + xRAt) / 2;
+    state.detectedAxis = { cx, cy: ty, slope: midSlope };
+    state.points.tL.x = Math.max(0.02, Math.min(0.98, xLAt / w)); state.points.tL.y = ty / h;
+    state.points.tR.x = Math.max(0.02, Math.min(0.98, xRAt / w)); state.points.tR.y = ty / h;
+  }
+
+  const p = state.pose.pitchDeg, yw = state.pose.yawDeg;
+  const vDir = p > 18 ? 'Dari Bawah (Low-Angle)' : p > 7 ? 'Agak Dari Bawah' : p < -7 ? 'Dari Atas' : 'Depan / Lurus';
+  const hDir = yw > 8 ? ' · Kiri' : yw < -8 ? ' · Kanan' : '';
+  state.viewDirLabel = vDir + hDir;
+
+  document.getElementById('badgeCardStatus').textContent = state.cardDetectedAuto ? 'Kartu/Tag: Auto OK' : 'Kartu Skala: Estimasi';
+  document.getElementById('badgeStemForm').textContent = `Batang: ${state.stemForm}`;
+  document.getElementById('tagRoiBadge').textContent = roi ? 'Tag Kode: Terdeteksi' : 'Tag Kode: Belum Ada';
+  document.getElementById('tagRoiInfo').textContent = roi
+    ? `ROI Tag terdeteksi di (${roi.x}, ${roi.y}) ukuran ${roi.w}×${roi.h} px — siap dikirim ke modul OCR.`
+    : 'Arahkan foto ke label kode pohon untuk menandai ROI otomatis.';
+  document.getElementById('statWoodPct').textContent = `${state.woodPct.toFixed(1)}%`;
+  document.getElementById('statLeafPct').textContent = `${state.leafPct.toFixed(1)}%`;
+  document.getElementById('statBgPct').textContent = `${state.bgPct.toFixed(1)}%`;
+  document.getElementById('statBgType').textContent = darkBg ? 'Mode: Latar Gelap/Studio' : 'Mode: Langit & Hutan';
+  const mlPreds = classifyPhotoAngleML(dbhBgBuffer);
+  renderMlAngleUI(mlPreds);
+  setGuidance(`Auto-deteksi · ML: ${mlPreds[0].label} (${Math.round(mlPreds[0].prob*100)}%) · Kayu ${state.woodPct.toFixed(1)}%, pitch ${p.toFixed(1)}°.`, conf);
+  renderAll();
+}
+
+// === 5. DBH, CROWN VOLUME & BIOMASS CALCULATIONS ===
+function undistort(u, v, K, k1, k2) {
+  const xd = (u - K.cx)/K.fx, yd = (v - K.cy)/K.fy; let x=xd, y=yd;
+  for (let i=0;i<6;i++){ const r2=x*x+y*y; const rad=1+k1*r2+k2*r2*r2; x=xd/(rad||1); y=yd/(rad||1); }
+  return { x, y };
+}
+function estimateHeight(D) {
+  const lnD = Math.log(Math.max(2, D));
+  const H = Math.exp(0.893 - 0.05 + 0.760*lnD - 0.0340*lnD*lnD);
+  return Math.max(2.5, Math.min(48, H));
+}
+function computeCrownVolume(cw, cl, shape) {
+  if (shape === 'cone') return (Math.PI * cw * cw * cl) / 12;
+  if (shape === 'cylinder') return (Math.PI * cw * cw * cl) / 4;
+  if (shape === 'paraboloid') return (Math.PI * cw * cw * cl) / 8;
+  if (shape === 'umbrella') return ((Math.PI * cw * cw * cl) / 6) * 0.85;
+  return (Math.PI * cw * cw * cl) / 6; // ellipsoid
+}
+function drawCrownSilhouette(shape) {
+  const cv = document.getElementById('crownShapeCanvas'), ctx = cv.getContext('2d');
+  const w = cv.width, h = cv.height; ctx.clearRect(0, 0, w, h);
+  ctx.fillStyle = '#5C4633'; ctx.fillRect(w/2 - 5, h*0.62, 10, h*0.32);
+  ctx.fillStyle = 'rgba(36, 138, 61, 0.85)';
+  ctx.beginPath();
+  if (shape === 'cone') { ctx.moveTo(w/2, 12); ctx.lineTo(w-18, h*0.68); ctx.lineTo(18, h*0.68); ctx.closePath(); }
+  else if (shape === 'cylinder') { ctx.roundRect(w/2 - 22, 14, 44, h*0.54, 16); }
+  else if (shape === 'umbrella') { ctx.arc(w/2, h*0.55, 38, Math.PI, 0, false); ctx.quadraticCurveTo(w/2, h*0.42, w/2-38, h*0.55); }
+  else if (shape === 'paraboloid') { ctx.moveTo(w/2, 12); ctx.quadraticCurveTo(w-12, h*0.28, w-20, h*0.66); ctx.lineTo(20, h*0.66); ctx.quadraticCurveTo(12, h*0.28, w/2, 12); }
+  else { ctx.ellipse(w/2, h*0.40, 34, 30, 0, 0, Math.PI*2); }
+  ctx.fill();
+}
+
+function getTaperExponent(stemForm) {
+  // Kunze / variable stem-form power exponent k = r/2 (CJFR 2020)
+  if (stemForm === 'Silindris') return 0.25;
+  if (stemForm === 'Kerucut') return 1.00;
+  if (stemForm === 'Neiloid') return 1.25;
+  return 0.50; // Paraboloid default
+}
+
+function computeMeasurement() {
+  const K = getIntrinsics(), mCm = Math.max(0.5, parseFloat(document.getElementById('markerSizeCm').value) || 8.56);
+  const hCam = Math.max(0.3, Math.min(3.0, parseFloat(document.getElementById('camHeightInput').value) || 1.45));
+  const slopeDeg = Math.max(-35, Math.min(35, parseFloat(document.getElementById('groundSlopeInput').value) || 0));
+  const pML = {u:state.points.mL.x*state.nativeW, v:state.points.mL.y*state.nativeH};
+  const pMR = {u:state.points.mR.x*state.nativeW, v:state.points.mR.y*state.nativeH};
+  const pTL = {u:state.points.tL.x*state.nativeW, v:state.points.tL.y*state.nativeH};
+  const pTR = {u:state.points.tR.x*state.nativeW, v:state.points.tR.y*state.nativeH};
+  const uML = undistort(pML.u,pML.v,K,state.device.k1,state.device.k2), uMR = undistort(pMR.u,pMR.v,K,state.device.k1,state.device.k2);
+  const uTL = undistort(pTL.u,pTL.v,K,state.device.k1,state.device.k2), uTR = undistort(pTR.u,pTR.v,K,state.device.k1,state.device.k2);
+  const Zcm = mCm / Math.max(1e-4, Math.hypot(uMR.x-uML.x, uMR.y-uML.y));
+  const Zm = Zcm / 100;
+  const dbhFlat = (Math.hypot(pTR.u-pTL.u, pTR.v-pTL.v) / Math.max(1, Math.hypot(pMR.u-pML.u, pMR.v-pML.v))) * mCm;
+  const dot = uTL.x*uTR.x + uTL.y*uTR.y + 1;
+  const alpha = Math.acos(Math.max(-1, Math.min(1, dot/(Math.hypot(uTL.x,uTL.y,1)*Math.hypot(uTR.x,uTR.y,1)))));
+  const s = Math.sin(alpha/2), dbhCyl = (2*Zcm*s)/Math.max(0.05, 1-s);
+  const cosPitch = Math.max(0.35, Math.cos(state.pose.pitchDeg*Math.PI/180)), cosYaw = Math.max(0.7, Math.cos(state.pose.yawDeg*Math.PI/180));
+  // Measured diameter at actual photographed height h_meas (before taper projection to 1.3m)
+  const dAtH = dbhCyl * (0.90 + 0.10*cosPitch) / Math.sqrt(cosYaw);
+
+  // Estimate actual height on trunk (h_meas) from camera pitch + optical ray angle theta_y + ground slope gamma
+  const vDbhMid = (pTL.v + pTR.v) / 2;
+  const thetaYRad = Math.atan((K.cy - vDbhMid) / Math.max(1, K.fy));
+  const phiRad = state.pose.pitchDeg * Math.PI / 180;
+  const gammaRad = slopeDeg * Math.PI / 180;
+  const totalElevRad = Math.max(-1.15, Math.min(1.22, phiRad + thetaYRad));
+  const hMeas = Math.max(0.15, Math.min(18.0, hCam + Zm * (Math.tan(totalElevRad) - Math.tan(gammaRad))));
+
+  // Coupled 6-iteration fixed-point solver: d(h_meas) -> DBH_1.3m <-> Height H (Chave 2014 Eq. 6a)
+  const kTaper = getTaperExponent(state.stemForm);
+  let dbh13 = dAtH, H = estimateHeight(dAtH), taperFactor = 1.0;
+  for (let iter = 0; iter < 6; iter++) {
+    H = Math.max(3.5, estimateHeight(dbh13));
+    const hSafe = Math.max(0.15, Math.min(H - 0.8, hMeas));
+    const ratio = (H - 1.3) / Math.max(0.8, H - hSafe);
+    taperFactor = Math.max(0.65, Math.min(1.55, Math.pow(ratio, kTaper)));
+    dbh13 = Math.max(1.0, dAtH * taperFactor);
+  }
+
+  // Honest single-photo error propagation (± cm)
+  const distErrRel = state.cardDetectedAuto ? 0.035 : 0.085;
+  const pitchErrRel = 0.025 + Math.abs(state.pose.pitchDeg) / 900;
+  const taperErrRel = Math.abs(hMeas - 1.3) * 0.045;
+  const dbhErrCm = Math.max(0.6, dbh13 * Math.hypot(distErrRel, pitchErrRel, taperErrRel));
+
+  const heightZone = hMeas < 0.9 ? 'Bawah 1,3 m' : hMeas > 1.75 ? 'Atas 1,3 m' : 'Pas 1,3 m';
+  const wd = Math.max(0.15, Math.min(1.30, parseFloat(document.getElementById('woodDensityInput').value) || DEFAULT_WOOD_DENSITY));
+  const agb = 0.0673 * Math.pow(wd * dbh13 * dbh13 * H, 0.976);
+  const C = agb * 0.47;
+  const shape = document.getElementById('crownShapeSelect').value;
+  const cw = 1.45 + 0.22 * dbh13, cl = H * DEFAULT_CROWN_RATIO;
+  return { K, Zcm, Zm, alphaDeg: alpha*180/Math.PI, dbhFlat, dbhCyl, dAtH, dbh3D: dbh13, dbhErrCm, hMeas, taperFactor, kTaper, heightZone, delta: dbh13 - dbhFlat, H, wd, agb, C, co2: C*(44/12), shape, cw, cl, cr: DEFAULT_CROWN_RATIO, cVol: computeCrownVolume(cw, cl, shape), cpa: (Math.PI/4)*cw*cw, sli: H/(Math.max(1,dbh13)/100) };
+}
+
+function renderAll() {
+  const w = dbhCanvas.width, h = dbhCanvas.height;
+  dbhCtx.clearRect(0,0,w,h); dbhCtx.drawImage(dbhBgBuffer,0,0);
+  if (state.showWoodMask) dbhCtx.drawImage(woodMaskCanvas, 0, 0, w, h);
+  if (state.showOverlay) {
+    dbhCtx.save();
+    state.scanRowsDebug.forEach(d => {
+      dbhCtx.strokeStyle='rgba(48,209,88,0.5)'; dbhCtx.lineWidth=1; dbhCtx.beginPath(); dbhCtx.moveTo(d.xL,d.y); dbhCtx.lineTo(d.xR,d.y); dbhCtx.stroke();
+      dbhCtx.fillStyle='#30D158'; dbhCtx.beginPath(); dbhCtx.arc(d.xL,d.y,3.5,0,Math.PI*2); dbhCtx.arc(d.xR,d.y,3.5,0,Math.PI*2); dbhCtx.fill();
+    });
+    if (state.leftEdgeFit && state.rightEdgeFit) {
+      const l = state.leftEdgeFit, rt = state.rightEdgeFit;
+      dbhCtx.strokeStyle = 'rgba(10,132,255,0.85)'; dbhCtx.lineWidth = 2; dbhCtx.setLineDash([6,4]);
+      dbhCtx.beginPath(); dbhCtx.moveTo(l.a + l.m*0, 0); dbhCtx.lineTo(l.a + l.m*h, h); dbhCtx.stroke();
+      dbhCtx.beginPath(); dbhCtx.moveTo(rt.a + rt.m*0, 0); dbhCtx.lineTo(rt.a + rt.m*h, h); dbhCtx.stroke();
+    }
+    const placedPills = [];
+    const drawSmartPill = (text, cx, cy, bg, align = 'center') => {
+      dbhCtx.save();
+      dbhCtx.font = '600 11px -apple-system, BlinkMacSystemFont, "SF Pro Text", "Inter", sans-serif';
+      const padX = 9, ph = 20, tw = dbhCtx.measureText(text).width, pw = tw + padX * 2;
+      let rx = align === 'left' ? cx : (align === 'right' ? cx - pw : cx - pw / 2);
+      let ry = cy - ph / 2;
+      rx = Math.max(8, Math.min(w - pw - 8, rx));
+      ry = Math.max(8, Math.min(h - ph - 8, ry));
+      for (let tries = 0; tries < 6; tries++) {
+        const hit = placedPills.find(b => !(rx + pw + 4 < b.x || rx > b.x + b.w + 4 || ry + ph + 4 < b.y || ry > b.y + b.h + 4));
+        if (!hit) break;
+        ry = (ry <= hit.y) ? Math.max(8, hit.y - ph - 5) : Math.min(h - ph - 8, hit.y + hit.h + 5);
+      }
+      placedPills.push({ x: rx, y: ry, w: pw, h: ph });
+      const rad = 10;
+      dbhCtx.beginPath();
+      dbhCtx.moveTo(rx + rad, ry);
+      dbhCtx.lineTo(rx + pw - rad, ry);
+      dbhCtx.quadraticCurveTo(rx + pw, ry, rx + pw, ry + rad);
+      dbhCtx.lineTo(rx + pw, ry + ph - rad);
+      dbhCtx.quadraticCurveTo(rx + pw, ry + ph, rx + pw - rad, ry + ph);
+      dbhCtx.lineTo(rx + rad, ry + ph);
+      dbhCtx.quadraticCurveTo(rx, ry + ph, rx, ry + ph - rad);
+      dbhCtx.lineTo(rx, ry + rad);
+      dbhCtx.quadraticCurveTo(rx, ry, rx + rad, ry);
+      dbhCtx.closePath();
+      dbhCtx.fillStyle = bg;
+      dbhCtx.fill();
+      dbhCtx.fillStyle = '#FFFFFF';
+      dbhCtx.textBaseline = 'middle';
+      dbhCtx.fillText(text, rx + padX, ry + ph / 2 + 0.5);
+      dbhCtx.restore();
+    };
+    if (state.vanishingPoint && state.vanishingPoint.y > -220 && state.vanishingPoint.y < h + 220) {
+      const vx = Math.max(20, Math.min(w - 20, state.vanishingPoint.x));
+      const vy = Math.max(20, Math.min(h - 20, state.vanishingPoint.y));
+      dbhCtx.setLineDash([]); dbhCtx.strokeStyle = '#FF375F'; dbhCtx.lineWidth = 2;
+      dbhCtx.beginPath(); dbhCtx.arc(vx, vy, 9, 0, Math.PI*2); dbhCtx.stroke();
+      dbhCtx.beginPath(); dbhCtx.moveTo(vx-13, vy); dbhCtx.lineTo(vx+13, vy); dbhCtx.moveTo(vx, vy-13); dbhCtx.lineTo(vx, vy+13); dbhCtx.stroke();
+      drawSmartPill('VP', vx + 16, vy, 'rgba(255,55,95,0.92)', 'left');
+    }
+    if (state.tagRoi) {
+      const tr = state.tagRoi; dbhCtx.setLineDash([]); dbhCtx.strokeStyle = '#30D158'; dbhCtx.lineWidth = 2.5;
+      dbhCtx.strokeRect(tr.x, tr.y, tr.w, tr.h);
+      drawSmartPill('Tag Kode', tr.x + tr.w / 2, tr.y - 18, 'rgba(30,107,49,0.92)', 'center');
+    }
+    if (state.detectedAxis) { const a=state.detectedAxis; dbhCtx.strokeStyle='#FFD60A'; dbhCtx.lineWidth=2; dbhCtx.setLineDash([6,4]); dbhCtx.beginPath(); dbhCtx.moveTo(a.cx+a.slope*(0-a.cy),0); dbhCtx.lineTo(a.cx+a.slope*(h-a.cy),h); dbhCtx.stroke(); }
+    dbhCtx.restore();
+    window._wanascanPlacedPills = placedPills;
+  } else {
+    window._wanascanPlacedPills = [];
+  }
+  const p = state.points, ln = (a,b,c)=>{ dbhCtx.save(); dbhCtx.strokeStyle=c; dbhCtx.lineWidth=3; dbhCtx.setLineDash([7,5]); dbhCtx.beginPath(); dbhCtx.moveTo(a.x*w,a.y*h); dbhCtx.lineTo(b.x*w,b.y*h); dbhCtx.stroke(); dbhCtx.restore(); };
+  ln(p.mL,p.mR,'#FF9500'); ln(p.tL,p.tR,'#007AFF');
+  const placedHandles = window._wanascanPlacedPills || [];
+  Object.entries(p).forEach(([key, pt]) => {
+    const px = pt.x * w, py = pt.y * h;
+    dbhCtx.beginPath(); dbhCtx.arc(px, py, 10, 0, Math.PI*2); dbhCtx.fillStyle = pt.color; dbhCtx.fill();
+    dbhCtx.lineWidth = 2.5; dbhCtx.strokeStyle = '#FFF'; dbhCtx.stroke();
+    dbhCtx.save();
+    dbhCtx.font = '600 11px -apple-system, BlinkMacSystemFont, "SF Pro Text", "Inter", sans-serif';
+    const padX = 9, ph = 20, tw = dbhCtx.measureText(pt.label).width, pw = tw + padX * 2;
+    const isLeft = (key === 'mL' || key === 'tL');
+    let rx = isLeft ? px - 16 - pw : px + 16;
+    let ry = py - ph / 2;
+    rx = Math.max(8, Math.min(w - pw - 8, rx));
+    ry = Math.max(8, Math.min(h - ph - 8, ry));
+    for (let tries = 0; tries < 6; tries++) {
+      const hit = placedHandles.find(b => !(rx + pw + 4 < b.x || rx > b.x + b.w + 4 || ry + ph + 4 < b.y || ry > b.y + b.h + 4));
+      if (!hit) break;
+      ry = (ry <= hit.y) ? Math.max(8, hit.y - ph - 5) : Math.min(h - ph - 8, hit.y + hit.h + 5);
+    }
+    placedHandles.push({ x: rx, y: ry, w: pw, h: ph });
+    const rad = 10;
+    dbhCtx.beginPath();
+    dbhCtx.moveTo(rx + rad, ry);
+    dbhCtx.lineTo(rx + pw - rad, ry);
+    dbhCtx.quadraticCurveTo(rx + pw, ry, rx + pw, ry + rad);
+    dbhCtx.lineTo(rx + pw, ry + ph - rad);
+    dbhCtx.quadraticCurveTo(rx + pw, ry + ph, rx + pw - rad, ry + ph);
+    dbhCtx.lineTo(rx + rad, ry + ph);
+    dbhCtx.quadraticCurveTo(rx, ry + ph, rx, ry + ph - rad);
+    dbhCtx.lineTo(rx, ry + rad);
+    dbhCtx.quadraticCurveTo(rx, ry, rx + rad, ry);
+    dbhCtx.closePath();
+    dbhCtx.fillStyle = 'rgba(20,20,22,0.82)';
+    dbhCtx.fill();
+    dbhCtx.fillStyle = '#FFFFFF';
+    dbhCtx.textBaseline = 'middle';
+    dbhCtx.fillText(pt.label, rx + padX, ry + ph / 2 + 0.5);
+    dbhCtx.restore();
+  });
+
+  const r = computeMeasurement();
+  document.getElementById('outDbh').textContent = r.dbh3D.toFixed(2);
+  document.getElementById('outDbhErr').textContent = `±${r.dbhErrCm.toFixed(1)}`;
+  document.getElementById('outMeasH').textContent = `${r.hMeas.toFixed(2)} m`;
+  document.getElementById('outTaperFactor').textContent = `×${r.taperFactor.toFixed(2)}`;
+  const hzEl = document.getElementById('outHeightZone');
+  hzEl.textContent = r.heightZone;
+  hzEl.style.color = r.heightZone === 'Pas 1,3 m' ? 'var(--green)' : 'var(--orange)';
+  document.getElementById('outCorrectionDelta').textContent = `${r.delta>=0?'+':''}${r.delta.toFixed(2)} cm`;
+  document.getElementById('outEstHeight').textContent = r.H.toFixed(1)+' m';
+  document.getElementById('outCarbonNow').textContent = r.C.toFixed(1)+' kg';
+  document.getElementById('outDistZ').textContent = (r.Zcm/100).toFixed(2)+' m';
+  document.getElementById('outPitch').textContent = `${state.pose.pitchDeg.toFixed(1)}°`;
+  document.getElementById('outYaw').textContent = `${state.pose.yawDeg.toFixed(1)}°`;
+  document.getElementById('outRoll').textContent = `${state.pose.rollDeg.toFixed(1)}°`;
+  document.getElementById('badgeScale').textContent = `Native: ${state.nativeW}×${state.nativeH} px`;
+  document.getElementById('badgeViewDir').textContent = `Arah: ${state.viewDirLabel}`;
+  const mL = state.leftEdgeFit ? state.leftEdgeFit.m.toFixed(2) : '0.00';
+  const mR = state.rightEdgeFit ? state.rightEdgeFit.m.toFixed(2) : '0.00';
+  const vpTxt = state.vanishingPoint ? `(${Math.round(state.vanishingPoint.x)},${Math.round(state.vanishingPoint.y)})` : '—';
+  document.getElementById('vpMetrics').textContent = `mL=${mL} · mR=${mR} · c=${state.convergenceRate.toFixed(2)} · VP:${vpTxt}`;
+  document.getElementById('crownShapeLabel').textContent = r.shape.charAt(0).toUpperCase() + r.shape.slice(1);
+  document.getElementById('outCrownVol').textContent = `${r.cVol.toFixed(1)} m³`;
+  document.getElementById('outCR').textContent = r.cr.toFixed(2);
+  document.getElementById('outSLI').textContent = r.sli.toFixed(1);
+  document.getElementById('outCPA').textContent = `${r.cpa.toFixed(1)} m²`;
+  drawCrownSilhouette(r.shape);
+
+  document.getElementById('fLive1').textContent = `h=${r.hMeas.toFixed(2)}m · k=${r.kTaper.toFixed(2)} · d(h)=${r.dAtH.toFixed(1)}×${r.taperFactor.toFixed(2)} → ${r.dbh3D.toFixed(1)}±${r.dbhErrCm.toFixed(1)} cm`;
+  document.getElementById('fLive2').textContent = `H=${r.H.toFixed(1)}m · W=${r.cw.toFixed(1)}m · V=${r.cVol.toFixed(1)} m³`;
+  document.getElementById('fLive3').textContent = `AGB=${r.agb.toFixed(1)} kg · C=${r.C.toFixed(1)} kg`;
+}
+
+// === 6. CANOPY SEGMENTATION ===
+const cRaw = document.getElementById('canopyRawCanvas'), cMask = document.getElementById('canopyMaskCanvas');
+function genCanopy() {
+  const w=cRaw.width, h=cRaw.height, ctx=cRaw.getContext('2d');
+  const sky=ctx.createRadialGradient(w/2,h/2,6,w/2,h/2,w*0.7); sky.addColorStop(0,'#EEF6FF'); sky.addColorStop(1,'#B6D5FC'); ctx.fillStyle=sky; ctx.fillRect(0,0,w,h);
+  for(let i=0;i<145;i++){ const r=Math.sqrt(((i*73)%1000)/1000), a=((i*221)%360)*Math.PI/180; ctx.fillStyle=`rgb(${30+(i%20)},${80+((i*13)%55)},${28+(i%18)})`; ctx.beginPath(); ctx.arc(w/2+Math.cos(a)*w*0.54*(0.28+r*0.72), h/2+Math.sin(a)*h*0.54*(0.28+r*0.72), 6+(i%9), 0, Math.PI*2); ctx.fill(); }
+}
+function analyzeCanopy() {
+  const w=cRaw.width, h=cRaw.height, raw=cRaw.getContext('2d').getImageData(0,0,w,h), out=cMask.getContext('2d').createImageData(w,h);
+  const sc=new Uint8Array(w*h), hist=new Uint32Array(256);
+  for(let i=0;i<w*h;i++){ const v=Math.max(0,Math.min(255,Math.round(raw.data[i*4+2]+(raw.data[i*4+2]-raw.data[i*4])*0.45))); sc[i]=v; hist[v]++; }
+  let sum=0; for(let t=0;t<256;t++) sum+=t*hist[t]; let sB=0,wB=0,mv=-1,T=128;
+  for(let t=0;t<256;t++){ wB+=hist[t]; if(!wB)continue; const wF=w*h-wB; if(!wF)break; sB+=t*hist[t]; const bv=wB*wF*(sB/wB-(sum-sB)/wF)**2; if(bv>mv){mv=bv;T=t;} }
+  let cp=0; for(let i=0;i<w*h;i++){ if(sc[i]<T){cp++;out.data[i*4]=36;out.data[i*4+1]=138;out.data[i*4+2]=61;out.data[i*4+3]=255;}else{out.data[i*4]=245;out.data[i*4+1]=248;out.data[i*4+2]=252;out.data[i*4+3]=255;} }
+  cMask.getContext('2d').putImageData(out,0,0);
+  const gf = Math.max(0.01, 1 - cp/(w*h));
+  document.getElementById('outCanopyPct').textContent = ((cp/(w*h))*100).toFixed(1)+'%';
+  document.getElementById('outLai').textContent = Math.min(8, -Math.log(gf)/0.52).toFixed(2);
+}
+
+// === 7. LOG PLOT & EXPORT CSV/JSON ===
+function renderCarbonLog() {
+  const tb = document.getElementById('logTableBody'); tb.innerHTML = '';
+  const cls = [0,0,0,0,0]; let sumC = 0;
+  state.treeLog.forEach(item => {
+    const wd = item.wd || DEFAULT_WOOD_DENSITY;
+    const H = estimateHeight(item.dbh), C = 0.47 * (0.0673 * Math.pow(wd * item.dbh * item.dbh * H, 0.976));
+    sumC += C; cls[item.dbh<10?0:item.dbh<20?1:item.dbh<30?2:item.dbh<40?3:4]++;
+    const tr = document.createElement('tr');
+    tr.innerHTML = `<td class="pr-2 font-semibold">${item.code}</td><td class="px-2" style="font-family:-apple-system,BlinkMacSystemFont,'SF Pro Text','Inter',sans-serif;">${item.speciesName || '—'}</td><td class="px-2 capitalize" style="font-family:-apple-system,BlinkMacSystemFont,'SF Pro Text','Inter',sans-serif;color:var(--ink-2);">${item.shape}</td><td class="px-2 text-right">${item.dbh.toFixed(1)} cm</td><td class="px-2 text-right font-medium" style="color:var(--green);">${C.toFixed(1)}</td>` +
+      `<td class="px-2 text-center"><button type="button" class="ver-btn status-dot-btn" data-id="${item.id}" style="color:${item.verified?'var(--green)':'var(--orange)'};"><span class="status-dot" style="background:${item.verified?'var(--green)':'var(--orange)'};"></span>${item.verified?'Terverifikasi':'Perlu Cek'}</button></td>` +
+      `<td class="pl-2 text-right"><button type="button" class="del-btn text-[11px] cursor-pointer" data-id="${item.id}" style="color:var(--red);font-family:-apple-system,BlinkMacSystemFont,'SF Pro Text','Inter',sans-serif;">Hapus</button></td>`;
+    tb.appendChild(tr);
+  });
+  tb.querySelectorAll('.ver-btn').forEach(b => b.addEventListener('click', () => { const it = state.treeLog.find(x=>x.id===Number(b.dataset.id)); if(it){it.verified=!it.verified; renderCarbonLog();} }));
+  tb.querySelectorAll('.del-btn').forEach(b => b.addEventListener('click', () => { state.treeLog = state.treeLog.filter(x=>x.id!==Number(b.dataset.id)); renderCarbonLog(); }));
+  document.getElementById('kpiSummary').textContent = `${state.treeLog.length} pohon · ${sumC.toFixed(1)} kg C`;
+  if (state.dbhDistChart) { state.dbhDistChart.data.datasets[0].data = cls; state.dbhDistChart.update(); }
+  else state.dbhDistChart = new Chart(document.getElementById('dbhDistChart'), { type:'bar', data:{ labels:['<10','10–19','20–29','30–39','≥40'], datasets:[{data:cls,backgroundColor:'rgba(0,113,227,0.82)',borderRadius:10,borderSkipped:false,maxBarThickness:34}] }, options:{ responsive:true, maintainAspectRatio:false, plugins:{legend:{display:false}}, scales:{x:{grid:{display:false},ticks:{font:{family:'-apple-system, BlinkMacSystemFont, "SF Pro Text", "Inter", sans-serif',size:11}}},y:{beginAtZero:true,grid:{color:'rgba(120,120,128,0.12)'},ticks:{stepSize:1,precision:0,font:{family:'-apple-system, BlinkMacSystemFont, "SF Pro Text", "Inter", sans-serif',size:11}}}} } });
+}
+
+function buildExportRows() {
+  return state.treeLog.map(item => {
+    const wd = item.wd || DEFAULT_WOOD_DENSITY;
+    const H = estimateHeight(item.dbh), cw = 1.45 + 0.22 * item.dbh, cl = H * DEFAULT_CROWN_RATIO;
+    const agb = 0.0673 * Math.pow(wd * item.dbh * item.dbh * H, 0.976), C = agb * 0.47;
+    return { Kode_Pohon:item.code, Plot:item.plot, Jenis_Input_User:item.speciesName||'—', Berat_Jenis_g_cm3:wd, Status_Verifikasi:item.verified?'Terverifikasi':'Perlu Verifikasi', Bentuk_Batang:item.stemForm||'Silindris', Bentuk_Tajuk:item.shape, DBH_1_3m_cm:+item.dbh.toFixed(2), Tinggi_Ukur_m:+(item.hMeas||1.3).toFixed(2), Galat_Est_cm:+(item.err||1.0).toFixed(1), Tinggi_Est_m:+H.toFixed(1), Lebar_Tajuk_m:+cw.toFixed(1), Volume_Tajuk_m3:+computeCrownVolume(cw,cl,item.shape).toFixed(1), AGB_kg:+agb.toFixed(2), Karbon_kg:+C.toFixed(2), CO2e_kg:+(C*44/12).toFixed(2), Skor_Kepercayaan_Pct:item.conf||90 };
+  });
+}
+function triggerDownload(content, filename, mime) {
+  const blob = new Blob([content], { type: mime }); const url = URL.createObjectURL(blob);
+  const a = document.createElement('a'); a.href = url; a.download = filename; a.click(); URL.revokeObjectURL(url);
+}
+
+// === 8. EVENT HANDLERS ===
+document.getElementById('woodDensityInput').addEventListener('input', renderAll);
+document.getElementById('camHeightInput').addEventListener('input', renderAll);
+document.getElementById('groundSlopeInput').addEventListener('input', renderAll);
+document.getElementById('crownShapeSelect').addEventListener('change', renderAll);
+document.getElementById('markerSizeCm').addEventListener('input', renderAll);
+document.getElementById('toggleOcrCodeBtn').addEventListener('click', () => document.getElementById('ocrCodePanel').classList.toggle('hidden'));
+document.getElementById('copyOcrCodeBtn').addEventListener('click', () => copyTextSafe(document.getElementById('ocrCodeBlock').textContent, 'Kode OCR disalin.'));
+
+dbhCanvas.addEventListener('pointerdown', e => {
+  const r=dbhCanvas.getBoundingClientRect(), nx=(e.clientX-r.left)/r.width, ny=(e.clientY-r.top)/r.height;
+  let best=null, bd=0.065; for(const [k,pt] of Object.entries(state.points)){ const d=Math.hypot(pt.x-nx,pt.y-ny); if(d<bd){bd=d;best=k;} }
+  if(best){state.dragging=best; dbhCanvas.setPointerCapture(e.pointerId);}
+});
+dbhCanvas.addEventListener('pointermove', e => { if(!state.dragging)return; const r=dbhCanvas.getBoundingClientRect(); state.points[state.dragging].x=Math.max(0.02,Math.min(0.98,(e.clientX-r.left)/r.width)); state.points[state.dragging].y=Math.max(0.04,Math.min(0.96,(e.clientY-r.top)/r.height)); renderAll(); });
+dbhCanvas.addEventListener('pointerup', () => state.dragging=null);
+
+document.getElementById('dbhSampleBtn').addEventListener('click', () => { state.simSeed++; generateSimulatedTrunk(); });
+document.getElementById('autoRunBtn').addEventListener('click', () => { autoDetectAll(); showToast('Auto-deteksi ulang selesai.'); });
+document.getElementById('toggleOverlayBtn').addEventListener('click', e => { state.showOverlay=!state.showOverlay; e.target.textContent=`Overlay: ${state.showOverlay?'ON':'OFF'}`; e.target.classList.toggle('btn-active-pill',state.showOverlay); renderAll(); });
+document.getElementById('toggleWoodMaskBtn').addEventListener('click', e => { state.showWoodMask=!state.showWoodMask; e.target.textContent=`Mask Kayu: ${state.showWoodMask?'ON':'OFF'}`; e.target.classList.toggle('btn-active-pill',state.showWoodMask); renderAll(); });
+document.getElementById('gyroBtn').addEventListener('click', async () => {
+  if (typeof DeviceOrientationEvent === 'undefined') { showToast('Giroskop tidak tersedia di browser ini.'); return; }
+  try {
+    if (typeof DeviceOrientationEvent.requestPermission === 'function' && await DeviceOrientationEvent.requestPermission() !== 'granted') return;
+    window.addEventListener('deviceorientation', e => { if(e.beta==null)return; state.pose.gyroActive=true; state.pose.pitchDeg=Math.max(-85,Math.min(85,e.beta-90)); state.pose.rollDeg=Math.max(-60,Math.min(60,e.gamma||0)); if(state.lastMlRawPreds) renderMlAngleUI(fuseSensorWithMl(state.lastMlRawPreds)); renderAll(); });
+    document.getElementById('gyroBtn').classList.add('btn-active-pill'); showToast('Giroskop HP aktif.');
+  } catch (e) { showToast('Gagal mengakses giroskop.'); }
+});
+
+document.getElementById('dbhFileInput').addEventListener('change', e => {
+  const f=e.target.files[0]; if(!f)return;
+  const br=new FileReader(); br.onload=ev=>{ const ex=parseExif(ev.target.result); if(ex){ if(ex.make||ex.model) state.device.name=[ex.make,ex.model].filter(Boolean).join(' '); if(ex.focalLength35mm) state.device.f35=ex.focalLength35mm; if(ex.focalLength) state.device.fPhysical=ex.focalLength; state.device.source='EXIF Foto'; updateDeviceUI(); } }; br.readAsArrayBuffer(f);
+  const ir=new FileReader(); ir.onload=ev=>{ const img=new Image(); img.onload=()=>{ state.userUploadedDbh=true; state.nativeW=img.naturalWidth; state.nativeH=img.naturalHeight; syncCanvasAspectRatio(img.naturalWidth, img.naturalHeight, 'Foto'); dbhBgBuffer.getContext('2d').drawImage(img,0,0,dbhBgBuffer.width,dbhBgBuffer.height); updateDeviceUI(); autoDetectAll(); }; img.src=ev.target.result; }; ir.readAsDataURL(f); e.target.value='';
+});
+document.getElementById('canopyFileInput').addEventListener('change', e => {
+  const f=e.target.files[0]; if(!f)return;
+  const r=new FileReader(); r.onload=ev=>{ const img=new Image(); img.onload=()=>{ cRaw.getContext('2d').drawImage(img,0,0,cRaw.width,cRaw.height); analyzeCanopy(); showToast('Foto tajuk dianalisis.'); }; img.src=ev.target.result; }; r.readAsDataURL(f); e.target.value='';
+});
+
+document.getElementById('liveCamBtn').addEventListener('click', async () => {
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) { showToast('Kamera live tidak tersedia di pratinjau — gunakan Upload Foto.'); return; }
+  try {
+    const s = await navigator.mediaDevices.getUserMedia({ video:{facingMode:'environment'} }); state.liveStream=s;
+    const vid = document.getElementById('liveVideo'); vid.srcObject=s; await vid.play();
+    vid.classList.remove('hidden'); dbhCanvas.classList.add('hidden'); document.getElementById('liveCamBar').classList.remove('hidden');
+  } catch (e) { showToast('Izin kamera ditolak.'); }
+});
+function stopLive(){ if(state.liveStream){state.liveStream.getTracks().forEach(t=>t.stop());state.liveStream=null;} document.getElementById('liveVideo').classList.add('hidden'); dbhCanvas.classList.remove('hidden'); document.getElementById('liveCamBar').classList.add('hidden'); }
+document.getElementById('stopCamBtn').addEventListener('click', stopLive);
+document.getElementById('captureFrameBtn').addEventListener('click', () => { const v=document.getElementById('liveVideo'); if(v.videoWidth&&v.videoHeight){ state.nativeW=v.videoWidth; state.nativeH=v.videoHeight; syncCanvasAspectRatio(v.videoWidth, v.videoHeight, 'Kamera'); } dbhBgBuffer.getContext('2d').drawImage(v,0,0,dbhBgBuffer.width,dbhBgBuffer.height); state.userUploadedDbh=true; stopLive(); autoDetectAll(); });
+
+// === OPT-IN FIELD FEEDBACK PACKAGE EXPORT ===
+document.getElementById('saveFeedbackBtn').addEventListener('click', () => {
+  const cls = document.getElementById('feedbackClassSelect').value || 'trunk_bark';
+  const stamp = new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19);
+  const treeCodeEl = document.getElementById('treeCodeInput');
+  const plotCodeEl = document.getElementById('plotCodeInput');
+  const slopeEl = document.getElementById('groundSlopeInput');
+  const code = ((treeCodeEl && treeCodeEl.value.trim()) || 'TREE').replace(/[^A-Za-z0-9_-]/g, '_');
+  const baseName = `wanagama_${cls}_${code}_${stamp}`;
+  const exportCanvas = document.createElement('canvas');
+  exportCanvas.width = Math.max(1, dbhBgBuffer.width);
+  exportCanvas.height = Math.max(1, dbhBgBuffer.height);
+  exportCanvas.getContext('2d').drawImage(dbhBgBuffer, 0, 0);
+
+  const meas = computeMeasurement();
+  const metadata = {
+    schema: 'wanascan-field-feedback/v1',
+    created_at: new Date().toISOString(),
+    corrected_class: cls,
+    target_dataset_folder: `datasets/wanagama_field_photos/${cls}/`,
+    image_filename: `${baseName}.jpg`,
+    tree_code: (treeCodeEl && treeCodeEl.value.trim()) || '—',
+    plot: (plotCodeEl && plotCodeEl.value.trim()) || '—',
+    pose_gyro: {
+      gyro_active: Boolean(state.pose.gyroActive),
+      pitch_deg: +state.pose.pitchDeg.toFixed(2),
+      yaw_deg: +state.pose.yawDeg.toFixed(2),
+      roll_deg: +state.pose.rollDeg.toFixed(2),
+      ground_slope_deg: +(parseFloat(slopeEl && slopeEl.value) || 0).toFixed(1)
+    },
+    ml_predictions_before_correction: (state.lastMlRawPreds || []).slice(0, 3).map(p => ({ cls: p.cls, prob: +p.prob.toFixed(4) })),
+    model_source: localModelMeta ? 'continuous_local_ci' : 'builtin_42feat',
+    device: { name: state.device.name, source: state.device.source, f35_mm: state.device.f35 },
+    measurement_snapshot: { dbh_1_3m_cm: +meas.dbh3D.toFixed(2), h_meas_m: +meas.hMeas.toFixed(2), distance_m: +meas.Zm.toFixed(2) }
+  };
+
+  exportCanvas.toBlob(blob => {
+    if (blob) triggerDownload(blob, `${baseName}.jpg`, 'image/jpeg');
+    setTimeout(() => {
+      triggerDownload(JSON.stringify(metadata, null, 2), `${baseName}.json`, 'application/json');
+    }, 180);
+    showToast(`Paket latih (${cls}) diunduh — taruh di datasets/wanagama_field_photos/${cls}/`);
+  }, 'image/jpeg', 0.92);
+});
+
+document.getElementById('saveTreeBtn').addEventListener('click', () => {
+  const r = computeMeasurement();
+  state.treeLog.unshift({ id:Date.now(), code:document.getElementById('treeCodeInput').value.trim()||'TR-00', plot:document.getElementById('plotCodeInput').value.trim()||'Plot', speciesName:document.getElementById('treeSpeciesInput').value.trim()||'—', wd:r.wd, shape:r.shape, dbh:r.dbh3D, hMeas:r.hMeas, err:r.dbhErrCm, verified:false, conf:state.confidence, stemForm:state.stemForm });
+  renderCarbonLog(); showToast(`Disimpan: ${document.getElementById('treeCodeInput').value} (${r.dbh3D.toFixed(1)} cm)`);
+});
+document.getElementById('clearLogBtn').addEventListener('click', () => { state.treeLog=[]; renderCarbonLog(); showToast('Log dihapus.'); });
+document.getElementById('exportCsvBtn').addEventListener('click', () => {
+  const rows = buildExportRows(); if(!rows.length){ showToast('Log masih kosong.'); return; }
+  const headers = Object.keys(rows[0]);
+  const csv = [headers.join(','), ...rows.map(o => headers.map(k => `"${String(o[k]).replace(/"/g,'""')}"`).join(','))].join('\n');
+  triggerDownload(csv, 'wanascan_inventarisasi.csv', 'text/csv;charset=utf-8;'); showToast('CSV lengkap berhasil diekspor.');
+});
+document.getElementById('exportJsonBtn').addEventListener('click', () => {
+  const rows = buildExportRows(); if(!rows.length){ showToast('Log masih kosong.'); return; }
+  triggerDownload(JSON.stringify(rows, null, 2), 'wanascan_inventarisasi.json', 'application/json'); showToast('JSON lengkap berhasil diekspor.');
+});
+document.getElementById('copyCodeBtn').addEventListener('click', () => {
+  const txt = `h_meas = h_cam + Z*(tan(phi + theta_y) - tan(gamma)); DBH_1.3 = d(h_meas) * ((H - 1.3)/(H - h_meas))^k [6-iter coupled with Chave 2014 Eq.6a]; ln(H) = 0.893 - 0.05 + 0.76*ln(D) - 0.034*ln(D)^2; AGB = 0.0673*(rho*D^2*H)^0.976; C = 0.47*AGB;`;
+  copyTextSafe(txt, 'Rumus disalin.');
+});
+
+const sheet = document.getElementById('settingsSheet');
+document.getElementById('openSettingsBtn').addEventListener('click', () => sheet.classList.add('open'));
+document.getElementById('closeSettingsBtn').addEventListener('click', () => sheet.classList.remove('open'));
+sheet.addEventListener('click', e => { if(e.target===sheet) sheet.classList.remove('open'); });
+document.querySelectorAll('.glass-mode-btn').forEach(btn => btn.addEventListener('click', () => {
+  document.documentElement.setAttribute('data-glass', btn.dataset.glass);
+  document.querySelectorAll('.glass-mode-btn').forEach(b => { const a=b===btn; b.style.background=a?'var(--surface)':'transparent'; b.style.fontWeight=a?'600':'500'; b.style.color=a?'var(--blue)':'var(--ink)'; });
+}));
+document.getElementById('darkModeToggle').addEventListener('change', e => document.documentElement.setAttribute('data-theme', e.target.checked?'dark':'light'));
+
+// === 9. APPLE EDITORIAL REPORT & PRINT/PDF ENGINE ===
+function escapeHtml(str) {
+  return String(str ?? '').replace(/[&<>"']/g, ch => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[ch]));
+}
+
+function buildEditorialReportInnerHTML() {
+  const rows = buildExportRows();
+  const now = new Date();
+  const dateLabel = now.toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' });
+  const timeLabel = now.toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' });
+  const plotInput = document.getElementById('plotCodeInput').value.trim() || 'Plot Utama';
+  const canopyPct = document.getElementById('outCanopyPct').textContent || '—';
+  const laiVal = document.getElementById('outLai').textContent || '—';
+
+  const count = rows.length;
+  const avgDbh = count ? rows.reduce((s, r) => s + r.DBH_1_3m_cm, 0) / count : 0;
+  const minDbh = count ? Math.min(...rows.map(r => r.DBH_1_3m_cm)) : 0;
+  const maxDbh = count ? Math.max(...rows.map(r => r.DBH_1_3m_cm)) : 0;
+  const totalC = rows.reduce((s, r) => s + r.Karbon_kg, 0);
+  const totalCo2 = rows.reduce((s, r) => s + r.CO2e_kg, 0);
+  const avgH = count ? rows.reduce((s, r) => s + r.Tinggi_Est_m, 0) / count : 0;
+  const verifiedCount = rows.filter(r => r.Status_Verifikasi === 'Terverifikasi').length;
+  const pendingCount = count - verifiedCount;
+  const plots = [...new Set(rows.map(r => r.Plot).filter(Boolean))];
+  const plotSummary = plots.length ? plots.join(', ') : plotInput;
+
+  const shapeCounts = {};
+  rows.forEach(r => { shapeCounts[r.Bentuk_Tajuk] = (shapeCounts[r.Bentuk_Tajuk] || 0) + 1; });
+  const dominantShape = Object.entries(shapeCounts).sort((a, b) => b[1] - a[1])[0]?.[0] || 'paraboloid';
+
+  const summaryProse = count
+    ? `Inventarisasi ini merekam ${count} individu tegakan pada ${escapeHtml(plotSummary)} dengan rentang diameter setinggi dada (DBH 1,3 m) antara ${minDbh.toFixed(1)} cm hingga ${maxDbh.toFixed(1)} cm (rata-rata ${avgDbh.toFixed(1)} cm) dan dominasi bentuk tajuk ${escapeHtml(dominantShape)}. Total stok karbon tersimpan mencapai ${totalC.toFixed(1)} kg C (${totalCo2.toFixed(1)} kg CO₂e) dengan tutupan tajuk aktual ${escapeHtml(canopyPct)}. Sebanyak ${verifiedCount} pohon telah terverifikasi lapangan${pendingCount ? `, sedangkan ${pendingCount} entri masih memerlukan pengecekan ulang` : ' seluruhnya'}.`
+    : `Belum ada data tegakan tersimpan pada log plot saat ini. Simpan hasil pengukuran batang terlebih dahulu untuk mengisi tabel inventarisasi dan kalkulasi stok karbon.`;
+
+  let chartImgHtml = '';
+  try {
+    if (state.dbhDistChart && typeof state.dbhDistChart.toBase64Image === 'function') {
+      const dataUrl = state.dbhDistChart.toBase64Image();
+      chartImgHtml = `
+        <div class="ed-sec-head">Distribusi Kelas Diameter (DBH 1,3 m)</div>
+        <div style="margin: 10px 0 6px 0;">
+          <img src="${dataUrl}" alt="Distribusi Kelas DBH" style="width:100%; max-height:175px; object-fit:contain; display:block;" />
+          <div style="font-size:10.5px; color:#6E6E73; margin-top:4px;">Sebaran frekuensi individu pohon berdasarkan 5 kelas diameter (&lt;10 cm hingga ≥40 cm).</div>
+        </div>`;
+    }
+  } catch (e) {}
+
+  const tableRowsHtml = count
+    ? rows.map(r => {
+        const isVer = r.Status_Verifikasi === 'Terverifikasi';
+        const dotColor = isVer ? '#1E6B31' : '#9A6700';
+        const dotText = isVer ? 'Terverifikasi' : 'Perlu Cek';
+        return `<tr>
+          <td><strong>${escapeHtml(r.Kode_Pohon)}</strong><div style="font-size:10px;color:#6E6E73;">${escapeHtml(r.Plot)}</div></td>
+          <td>${escapeHtml(r.Jenis_Input_User)}<div style="font-size:10px;color:#6E6E73;text-transform:capitalize;">${escapeHtml(r.Bentuk_Tajuk)} · ρ ${r.Berat_Jenis_g_cm3.toFixed(2)}</div></td>
+          <td class="num"><strong>${r.DBH_1_3m_cm.toFixed(1)} cm</strong><div style="font-size:10px;color:#6E6E73;">±${r.Galat_Est_cm.toFixed(1)} cm</div></td>
+          <td class="num">${r.Tinggi_Est_m.toFixed(1)} m<div style="font-size:10px;color:#6E6E73;">${r.Volume_Tajuk_m3.toFixed(1)} m³</div></td>
+          <td class="num"><strong>${r.Karbon_kg.toFixed(1)} kg</strong><div style="font-size:10px;color:#6E6E73;">${r.CO2e_kg.toFixed(1)} kg CO₂e</div></td>
+          <td><span class="ed-dot" style="color:${dotColor};"><i style="background:${dotColor};"></i>${dotText}</span></td>
+        </tr>`;
+      }).join('')
+    : `<tr><td colspan="6" style="text-align:center;color:#6E6E73;padding:18px 6px;">Belum ada entri pohon pada log inventarisasi.</td></tr>`;
+
+  const tfootHtml = count ? `
+    <tfoot>
+      <tr>
+        <td colspan="2">Total / Rata-Rata (${count} pohon)</td>
+        <td class="num">${avgDbh.toFixed(1)} cm</td>
+        <td class="num">${avgH.toFixed(1)} m</td>
+        <td class="num">${totalC.toFixed(1)} kg C · ${totalCo2.toFixed(1)} CO₂e</td>
+        <td>${verifiedCount}/${count} verif.</td>
+      </tr>
+    </tfoot>` : '';
+
+  const pitchTxt = `${state.pose.pitchDeg >= 0 ? '+' : ''}${state.pose.pitchDeg.toFixed(1)}°`;
+  const rollTxt = `${state.pose.rollDeg >= 0 ? '+' : ''}${state.pose.rollDeg.toFixed(1)}°`;
+
+  return `
+    <div class="ed-masthead">
+      <div>
+        <div class="ed-kicker">WanaScan · Inventarisasi Hutan Digital</div>
+        <h1 class="ed-title">Laporan Inventarisasi &amp; Morfologi Tegakan</h1>
+        <div class="ed-subtitle">Estimasi DBH 1,3 m Berbasis Optik 3D, Morfologi Tajuk &amp; Stok Karbon</div>
+      </div>
+      <div class="ed-meta">
+        <div><strong>Tanggal:</strong> ${escapeHtml(dateLabel)}, ${escapeHtml(timeLabel)}</div>
+        <div><strong>Plot:</strong> ${escapeHtml(plotSummary)}</div>
+        <div><strong>Perangkat:</strong> ${escapeHtml(state.device.name || 'Sensor Optik')}</div>
+      </div>
+    </div>
+
+    <div class="ed-kpi-strip">
+      <div class="ed-kpi-cell">
+        <div class="ed-kpi-label">Total Pohon</div>
+        <div class="ed-kpi-val">${count}</div>
+        <div class="ed-kpi-sub">${verifiedCount} terverifikasi</div>
+      </div>
+      <div class="ed-kpi-cell">
+        <div class="ed-kpi-label">Rata-Rata DBH</div>
+        <div class="ed-kpi-val">${avgDbh.toFixed(1)} <span style="font-size:12px;font-weight:500;">cm</span></div>
+        <div class="ed-kpi-sub">Tinggi est. ${avgH.toFixed(1)} m</div>
+      </div>
+      <div class="ed-kpi-cell">
+        <div class="ed-kpi-label">Total Karbon</div>
+        <div class="ed-kpi-val">${totalC.toFixed(1)} <span style="font-size:12px;font-weight:500;">kg</span></div>
+        <div class="ed-kpi-sub">Fraksi C = 0,47 AGB</div>
+      </div>
+      <div class="ed-kpi-cell">
+        <div class="ed-kpi-label">Total CO₂e</div>
+        <div class="ed-kpi-val">${totalCo2.toFixed(1)} <span style="font-size:12px;font-weight:500;">kg</span></div>
+        <div class="ed-kpi-sub">Faktor 44/12</div>
+      </div>
+      <div class="ed-kpi-cell">
+        <div class="ed-kpi-label">Tutupan / LAI</div>
+        <div class="ed-kpi-val">${escapeHtml(canopyPct)}</div>
+        <div class="ed-kpi-sub">LAI ${escapeHtml(laiVal)}</div>
+      </div>
+    </div>
+
+    <div class="ed-sec-head" style="margin-top:0;">Ringkasan Lapangan</div>
+    <p class="ed-prose">${summaryProse}</p>
+
+    ${chartImgHtml}
+
+    <div class="ed-sec-head">Rincian Pengukuran Tegakan</div>
+    <table class="ed-table">
+      <thead>
+        <tr>
+          <th style="width:16%;">Kode &amp; Plot</th>
+          <th style="width:24%;">Jenis &amp; Tajuk</th>
+          <th class="num" style="width:15%;">DBH 1,3 m</th>
+          <th class="num" style="width:14%;">Tinggi / Vol.</th>
+          <th class="num" style="width:18%;">Karbon / CO₂e</th>
+          <th style="width:13%;">Status</th>
+        </tr>
+      </thead>
+      <tbody>${tableRowsHtml}</tbody>
+      ${tfootHtml}
+    </table>
+
+    <div class="ed-foot-grid">
+      <div>
+        <div style="font-weight:600;color:#1D1D1F;margin-bottom:3px;">Persamaan Allometrik &amp; Koreksi Batang</div>
+        <div>Koreksi taper iteratif 6× terhadap tinggi ukur optik dengan model tinggi Chave et al. (2014) Eq. 6a dan biomassa atas permukaan AGB = 0,0673·(ρ·D²·H)^0,976.</div>
+      </div>
+      <div>
+        <div style="font-weight:600;color:#1D1D1F;margin-bottom:3px;">Kalibrasi Optik &amp; Pose Terakhir</div>
+        <div>Fokus ekuivalen ${state.device.f35.toFixed(1)} mm (${escapeHtml(state.device.source)}), Pitch ${pitchTxt}, Roll ${rollTxt}, Lereng ${Number(document.getElementById('groundSlopeInput').value || 0).toFixed(1)}°, Kartu skala ${Number(document.getElementById('markerSizeCm').value || 15).toFixed(1)} cm.</div>
+      </div>
+    </div>
+
+    <div class="ed-colophon">
+      <span>WanaScan Terpadu · PKM-KC Inventarisasi Hutan Digital</span>
+      <span>Format Editorial A4 · Dihasilkan secara lokal di perangkat</span>
+    </div>`;
+}
+
+function buildStandaloneEditorialHtml() {
+  const inner = buildEditorialReportInnerHTML();
+  return `<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Laporan WanaScan — Inventarisasi Hutan & Morfologi</title>
+<style>
+  @page { size: A4 portrait; margin: 16mm 15mm; }
+  * { box-sizing: border-box; }
+  body { margin: 0; padding: 28px 20px; background: #F5F5F7; color: #1D1D1F; font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Inter", system-ui, sans-serif; }
+  .sheet { max-width: 780px; margin: 0 auto; background: #FFFFFF; padding: 40px 44px; border-radius: 10px; box-shadow: 0 1px 4px rgba(0,0,0,0.06); }
+  .ed-paper { color: #1D1D1F; font-size: 13px; line-height: 1.55; font-variant-numeric: tabular-nums; }
+  .ed-kicker { font-size: 10px; font-weight: 600; letter-spacing: 0.14em; text-transform: uppercase; color: #6E6E73; }
+  .ed-title { font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Inter", system-ui, sans-serif; font-size: 24px; font-weight: 600; letter-spacing: -0.025em; line-height: 1.18; color: #1D1D1F; margin: 4px 0 0 0; }
+  .ed-subtitle { font-size: 12.5px; color: #424245; margin-top: 4px; }
+  .ed-masthead { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-end; gap: 12px; padding-bottom: 14px; border-bottom: 1.5px solid #1D1D1F; }
+  .ed-meta { text-align: right; font-size: 11px; color: #6E6E73; line-height: 1.5; }
+  .ed-meta strong { color: #1D1D1F; font-weight: 600; }
+  .ed-kpi-strip { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); border-bottom: 1px solid #D2D2D7; padding: 14px 0; margin-bottom: 18px; }
+  .ed-kpi-cell { padding: 0 12px; border-right: 1px solid #E8E8ED; }
+  .ed-kpi-cell:first-child { padding-left: 0; }
+  .ed-kpi-cell:last-child { border-right: none; padding-right: 0; }
+  .ed-kpi-label { font-size: 10px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.06em; color: #6E6E73; margin-bottom: 4px; }
+  .ed-kpi-val { font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Inter", system-ui, sans-serif; font-size: 20px; font-weight: 600; letter-spacing: -0.02em; color: #1D1D1F; line-height: 1.15; }
+  .ed-kpi-sub { font-size: 10.5px; color: #6E6E73; margin-top: 2px; }
+  .ed-sec-head { font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Inter", system-ui, sans-serif; font-size: 13px; font-weight: 600; letter-spacing: -0.01em; color: #1D1D1F; margin: 20px 0 8px 0; padding-bottom: 4px; border-bottom: 1px solid #E8E8ED; }
+  .ed-prose { font-size: 12.5px; color: #424245; line-height: 1.62; margin: 0 0 14px 0; }
+  .ed-table { width: 100%; border-collapse: collapse; margin: 10px 0 16px 0; font-size: 11.5px; }
+  .ed-table thead tr { border-top: 1.5px solid #1D1D1F; border-bottom: 1px solid #1D1D1F; }
+  .ed-table th { font-size: 10px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.05em; color: #6E6E73; padding: 7px 6px; text-align: left; }
+  .ed-table th.num, .ed-table td.num { text-align: right; }
+  .ed-table tbody tr { border-bottom: 0.5px solid #E8E8ED; }
+  .ed-table tbody tr:last-child { border-bottom: 1px solid #1D1D1F; }
+  .ed-table td { padding: 7px 6px; color: #1D1D1F; vertical-align: top; }
+  .ed-table tfoot td { padding: 8px 6px; font-weight: 600; border-bottom: 1.5px solid #1D1D1F; color: #1D1D1F; }
+  .ed-dot { display: inline-flex; align-items: center; gap: 5px; font-size: 11px; font-weight: 500; }
+  .ed-dot i { width: 6px; height: 6px; border-radius: 999px; display: inline-block; }
+  .ed-foot-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; margin-top: 16px; padding-top: 12px; border-top: 1px solid #E8E8ED; font-size: 11px; color: #6E6E73; }
+  .ed-colophon { margin-top: 18px; padding-top: 10px; border-top: 0.5px solid #E8E8ED; display: flex; justify-content: space-between; font-size: 10px; color: #86868B; }
+  @media print { body { background: #FFFFFF; padding: 0; } .sheet { box-shadow: none; padding: 0; border-radius: 0; max-width: none; } }
+</style>
+</head>
+<body><div class="sheet ed-paper">${inner}</div></body>
+</html>`;
+}
+
+const reportSheet = document.getElementById('reportSheet');
+function openEditorialReport() {
+  const inner = buildEditorialReportInnerHTML();
+  document.getElementById('reportPreviewContent').innerHTML = inner;
+  document.getElementById('printReportArea').innerHTML = inner;
+  reportSheet.classList.add('open');
+}
+document.getElementById('openReportBtn').addEventListener('click', openEditorialReport);
+document.getElementById('headerReportBtn').addEventListener('click', openEditorialReport);
+document.getElementById('closeReportBtn').addEventListener('click', () => reportSheet.classList.remove('open'));
+reportSheet.addEventListener('click', e => { if (e.target === reportSheet) reportSheet.classList.remove('open'); });
+document.getElementById('printReportBtn').addEventListener('click', () => {
+  document.getElementById('printReportArea').innerHTML = buildEditorialReportInnerHTML();
+  window.print();
+});
+document.getElementById('downloadReportHtmlBtn').addEventListener('click', () => {
+  const stamp = new Date().toISOString().slice(0, 10);
+  triggerDownload(buildStandaloneEditorialHtml(), `WanaScan_Laporan_Editorial_${stamp}.html`, 'text/html;charset=utf-8;');
+  showToast('Laporan Editorial (.html) siap cetak diunduh.');
+});
+
+function syncCanvasAspectRatio(srcW, srcH, modeLabel = 'Perangkat') {
+  const ratio = Math.max(0.56, Math.min(1.78, (srcW || 900) / Math.max(1, srcH || 600)));
+  let tw, th;
+  if (ratio >= 1) { tw = 900; th = Math.round(900 / ratio); }
+  else { th = 900; tw = Math.round(900 * ratio); }
+  if (dbhCanvas.width !== tw || dbhCanvas.height !== th) {
+    dbhCanvas.width = tw; dbhCanvas.height = th;
+    dbhBgBuffer.width = tw; dbhBgBuffer.height = th;
+    woodMaskCanvas.width = tw; woodMaskCanvas.height = th;
+  }
+  const ratioTxt = ratio >= 1 ? `${ratio.toFixed(2)}:1` : `1:${(1 / ratio).toFixed(2)}`;
+  const el = document.getElementById('canvasAspectLabel');
+  if (el) el.textContent = `Rasio ${modeLabel}: ${ratioTxt} (${tw}×${th})`;
+}
+
+function adaptSimulatedCanvasToDevice() {
+  if (state.userUploadedDbh) return;
+  const vw = window.innerWidth || 900, vh = window.innerHeight || 600;
+  const isPortrait = vh > vw && vw < 768;
+  syncCanvasAspectRatio(isPortrait ? 3 : 3, isPortrait ? 4 : 2, isPortrait ? 'Potret HP' : 'Layar');
+}
+
+let resizeAspectTimer = null;
+window.addEventListener('resize', () => {
+  clearTimeout(resizeAspectTimer);
+  resizeAspectTimer = setTimeout(() => {
+    if (!state.userUploadedDbh) {
+      const prevW = dbhCanvas.width, prevH = dbhCanvas.height;
+      adaptSimulatedCanvasToDevice();
+      if (dbhCanvas.width !== prevW || dbhCanvas.height !== prevH) generateSimulatedTrunk();
+    }
+  }, 180);
+});
+
+// Boot
+autoDetectBrowserDevice();
+adaptSimulatedCanvasToDevice();
+generateSimulatedTrunk();
+genCanopy();
+analyzeCanopy();
+renderCarbonLog();
+</script>
+</body>
+</html>

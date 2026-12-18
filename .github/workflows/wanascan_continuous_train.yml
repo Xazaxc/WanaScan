@@ -1,0 +1,40 @@
+name: WanaScan Continuous Training
+
+on:
+  schedule:
+    - cron: "0 2 * * 1" # Setiap Senin 09:00 WIB
+  push:
+    paths:
+      - "datasets/wanagama_field_photos/**"
+      - "ml/train_pipeline.py"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  ingest-and-train:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: "pip"
+
+      - name: Install ML dependencies
+        run: pip install -r ml/requirements.txt
+
+      - name: Run continuous ingest, 5-fold CV & export model
+        run: python ml/train_pipeline.py --per-class 6 --golden-per-class 2
+
+      - name: Commit updated model & metrics
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add web/wanascan_local_model.json ml/model_metrics.json datasets/seen_md5.json datasets/wanagama_field_photos datasets/golden_eval_set
+          git diff --staged --quiet || git commit -m "chore(ml): update WanaScan angle model & dataset"
+          git push
