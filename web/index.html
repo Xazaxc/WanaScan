@@ -1440,10 +1440,12 @@ async function loadLocalTrainedModel() {
     if (!resp.ok) return false;
     const m = await resp.json();
     if (!m || !Array.isArray(m.mu) || !Array.isArray(m.sd)) return false;
-    localModelMeta = m;
     const supportedArch = m.arch === 'wanascan_v4_ens320' || m.arch === 'hog_rbf224_tta';
-    const canUpgrade = supportedArch && Array.isArray(m.P) && Array.isArray(m.Z) && Array.isArray(m.A) && (m.train_samples >= 150 && (m.cv_accuracy_7 || 0) >= (ANGLE_MODEL.cv_accuracy_7 || 0.615));
+    const strictlyBetter = (m.cv_accuracy_7 || 0) > (ANGLE_MODEL.cv_accuracy_7 || 0.6432);
+    const sameArchUpgrade = m.arch === ANGLE_MODEL.arch && (m.train_samples || 0) > (ANGLE_MODEL.train_samples || 0) && (m.cv_accuracy_7 || 0) >= (ANGLE_MODEL.cv_accuracy_7 || 0.6432);
+    const canUpgrade = supportedArch && Array.isArray(m.P) && Array.isArray(m.Z) && Array.isArray(m.A) && (strictlyBetter || sameArchUpgrade);
     if (canUpgrade) {
+      localModelMeta = m;
       if (!m.labels_id) m.labels_id = ANGLE_MODEL.labels_id;
       ANGLE_MODEL = m;
       _ANGLE_ANC_NORM = computeAnchorNorms(ANGLE_MODEL);
