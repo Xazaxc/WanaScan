@@ -1,46 +1,46 @@
 {
-  "updated_at": "2026-12-30T09:11:01Z",
+  "updated_at": "2026-12-31T09:07:31Z",
   "arch": "hog_rbf224_tta",
-  "best_model": "HOG+RBF-224-Med",
-  "best_overall_model": "HOG+RBF-224-Med",
+  "best_model": "HOG+RBF-224-ExactK48",
+  "best_overall_model": "HOG+RBF-224-ExactK48",
   "leaderboard": [
     {
       "model": "HOG+RBF-224-ExactK48",
-      "cv_accuracy_7": 0.379,
-      "cv_accuracy_4grp": 0.5129
+      "cv_accuracy_7": 0.3955,
+      "cv_accuracy_4grp": 0.537
     },
     {
       "model": "HOG+RBF-224-ExactK48-Bal",
-      "cv_accuracy_7": 0.3839,
-      "cv_accuracy_4grp": 0.5161
+      "cv_accuracy_7": 0.3923,
+      "cv_accuracy_4grp": 0.5402
     },
     {
       "model": "HOG+RBF-224-Smooth",
-      "cv_accuracy_7": 0.3774,
-      "cv_accuracy_4grp": 0.5194
+      "cv_accuracy_7": 0.3907,
+      "cv_accuracy_4grp": 0.5289
     },
     {
       "model": "HOG+RBF-224-Med",
-      "cv_accuracy_7": 0.4,
-      "cv_accuracy_4grp": 0.529
+      "cv_accuracy_7": 0.3891,
+      "cv_accuracy_4grp": 0.5225
     },
     {
       "model": "LogReg-224",
-      "cv_accuracy_7": 0.3452,
-      "cv_accuracy_4grp": 0.4903
+      "cv_accuracy_7": 0.3296,
+      "cv_accuracy_4grp": 0.4727
     },
     {
       "model": "MLP-64x32-224",
-      "cv_accuracy_7": 0.3935,
-      "cv_accuracy_4grp": 0.5242
+      "cv_accuracy_7": 0.3907,
+      "cv_accuracy_4grp": 0.5113
     }
   ],
-  "train_samples": 620,
+  "train_samples": 622,
   "golden_samples": 28,
   "n_folds": 5,
-  "cv_accuracy_7": 0.4,
-  "cv_accuracy_4grp": 0.529,
-  "golden_accuracy_7": 0.7143,
+  "cv_accuracy_7": 0.3955,
+  "cv_accuracy_4grp": 0.537,
+  "golden_accuracy_7": 0.75,
   "active_classes": [
     "aerial_top_down",
     "branches_foliage",
